@@ -9,6 +9,7 @@
   },
   "homepage": "https://absjabed.github.io/interactive-primer/",
   "repository": "https://github.com/absjabed/interactive-primer",
+  "license": "MIT",
   "keywords": ["lessons", "presentations", "explainers", "diagrams", "animation", "three.js", "education"],
   "skills": "./skills/"
 }

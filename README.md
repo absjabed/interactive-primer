@@ -101,3 +101,7 @@ Known limits: text inside diagram boxes is small on phones (the formats are made
 ## Credits
 
 The visual teaching style is inspired by the [Primers](https://dilum.dev/primers) by Dilum Sanjaya. Everything here (engines, starters, lessons, artwork and text) is an original implementation; the reference sites' content and branding belong to their author.
+
+## License
+
+[MIT](LICENSE). Sites and presentations you build with the skill are yours.
