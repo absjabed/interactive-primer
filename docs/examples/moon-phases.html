@@ -1,0 +1,1793 @@
+<!doctype html>
+<html lang="en" data-storage="moon-phases">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Moon phases</title>
+  <meta name="description" content="A 3D model of the Sun, the Earth and the Moon: slide through a month and see why the Moon seems to change shape." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='%2318213d'/%3E%3C/svg%3E" />
+  <script>
+    // Settle the theme before first paint: the learner's choice, else the system's.
+    (function () {
+      var t;
+      try { t = JSON.parse(localStorage.getItem(document.documentElement.dataset.storage + ':theme')); } catch (e) {}
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
+  <!-- For production, self-host the fonts and bundle three.js with Vite. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+/* "Bench" shell for 3D lessons. Tokens at the top; change them to reskin. */
+
+:root {
+  --bg: #f4ecdc;
+  --card: #f9f3e7;
+  --line: #cfc2ad;
+  --line-soft: #e2d8c8;
+  --ink: #18213d;      /* headings, strokes */
+  --text: #4f535b;     /* body */
+  --muted: #7a7469;
+  --accent: #1aa3a1;   /* focus, selection, progress: the only action colour */
+  --accent-ink: #127a78;
+  --grid: #e4d8c3;
+  --glow: #fbf6ec;     /* lighter centre of the stage backdrop */
+  --glass: #faf4e9f2;  /* callout cards over the model */
+  --well: #f8f0e3;     /* inset boxes such as equations */
+  --on-ink: #fdf9f1;   /* text on an ink-filled pill or button */
+  --on-accent: #ffffff; /* text on the accent-filled action button */
+  /* Read by main.js and handed to the 3D stage, so the model follows the theme. */
+  --ink3d: #141a2c;
+  --shadow3d: #7a5532;
+  --shadow3d-strength: 0.3;
+  --sky: #1b2340;      /* the night sky in the "Seen from Earth" window */
+  --sky-glow: #2c3763;
+  --star: #e9ecf8;
+  --sans: "Barlow", system-ui, sans-serif;
+  --cond: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: light;
+}
+
+/* Dark: the floor and chrome go dark and the model keeps its colours. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11141b;
+  --card: #181c25;
+  --line: #333a49;
+  --line-soft: #252b37;
+  --ink: #eef0f5;
+  --text: #b8bfcc;
+  --muted: #8690a2;
+  --accent: #35c2bf;
+  --accent-ink: #62d8d4;
+  --grid: #1d232e;
+  --glow: #1a1f29;
+  --glass: #1c212cf2;
+  --well: #141821;
+  --on-ink: #11141b;
+  --on-accent: #0b1d1d;
+  --ink3d: #0b0e15;
+  --shadow3d: #000000;
+  --shadow3d-strength: 0.42;
+  --sky: #070a14;
+  --sky-glow: #151b33;
+  --star: #c9cfe6;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 16px/1.4 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2, h3, .brand b, .tabs button, .strip a, .control label, .callout h3 { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); }
+
+.bench {
+  display: grid; height: 100vh; gap: 14px; padding: 16px;
+  grid-template: "head head" auto "stage panel" minmax(0, 1fr) "strip panel" auto / minmax(0, 1fr) clamp(320px, 28vw, 440px);
+}
+.head { grid-area: head; display: flex; align-items: center; gap: 10px; }
+.head .brand { margin-right: auto; }
+.theme-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.theme-btn:hover { border-color: var(--muted); }
+.theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s var(--ease-pop); }
+.theme-btn:hover svg { transform: rotate(-18deg); }
+
+/* ---------- Theme change ----------
+   js/theme.js opens the new theme as a circle growing out of the toggle. The
+   browser's default cross-fade is switched off so only that reveal plays.
+   Without the View Transitions API, colours ease across instead (.is-theming). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-theming, .is-theming *, .is-theming *::before, .is-theming *::after {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease, stroke 0.45s ease, box-shadow 0.45s ease !important;
+}
+.brand b { display: block; font-size: 32px; font-weight: 700; letter-spacing: 0.13em; line-height: 1; }
+.brand span { font: 600 13px var(--cond); letter-spacing: 0.17em; text-transform: uppercase; color: var(--muted); }
+.status { font: 600 15px var(--mono); padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); }
+
+/* ---------- Stage ---------- */
+.stage {
+  grid-area: stage; position: relative; overflow: hidden; border: 1.5px solid var(--line); border-radius: 16px;
+  /* graph paper under the transparent canvas */
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse at 50% 40%, var(--glow), var(--bg));
+}
+.stage__host, .stage__host canvas, .leaders, .callouts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage__host canvas { touch-action: none; cursor: grab; }
+.leaders, .callouts { pointer-events: none; }
+.leaders path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.leaders circle { fill: var(--card); stroke: var(--accent); stroke-width: 2.5; }
+.callout, .readout { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.45s, scale 0.55s var(--ease); scale: 0.97; }
+.callout.is-in, .readout.is-in { opacity: 1; scale: 1; }
+.leaders { opacity: 0; transition: opacity 0.45s 1s; }
+.leaders.is-in { opacity: 1; }
+.is-away .callout { opacity: 0; transition-delay: 0s !important; }
+.is-away .leaders { opacity: 0; transition-delay: 0s; }
+.callout { width: 200px; padding: 10px 12px; background: var(--glass); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 10px 22px -16px #3c2d1499; }
+.callout h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+.callout p { margin: 0; font-size: 14px; line-height: 18px; }
+.readout { padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 13px var(--mono); white-space: nowrap; }
+.viewbar { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; gap: 2px; padding: 3px; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; }
+.viewbar button { width: 34px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--ink); }
+.viewbar button:hover { background: var(--line-soft); }
+.hint { position: absolute; left: 50%; bottom: 54px; translate: -50% 0; margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 12px var(--cond); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* ---------- Panel ---------- */
+.panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; }
+.tabs { display: flex; gap: 26px; padding: 14px 18px 0; border-bottom: 1.5px solid var(--line-soft); }
+.tabs button { padding: 0 0 10px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.panel__body { flex: 1; overflow-y: auto; padding: 16px 18px; transition: opacity 0.12s, translate 0.12s; }
+.panel__body.is-out { opacity: 0; translate: 0 6px; }
+.panel__body h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
+.lede { font-size: 17px; line-height: 23px; }
+.features { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.features li { display: flex; align-items: center; gap: 12px; }
+.features i { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; font-style: normal; color: var(--ink); }
+.parts { margin: 10px 0 0; }
+.parts div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1.5px solid var(--line-soft); }
+.parts dt { font-weight: 600; color: var(--ink); }
+.parts dd { margin: 0; font-family: var(--mono); font-size: 14px; }
+.eq { margin: 8px 0; padding: 9px 12px; border: 1.5px solid var(--line-soft); border-radius: 10px; background: var(--well); font: 500 15px var(--mono); color: var(--ink); }
+.eq b { color: var(--accent-ink); }
+.note { padding-left: 10px; border-left: 3px solid var(--accent); color: var(--ink); }
+.controls { padding: 14px 18px 16px; border-top: 1.5px solid var(--line-soft); background: color-mix(in oklab, var(--accent) 7%, var(--card)); border-radius: 0 0 14px 14px; }
+.controls h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.control { margin-top: 10px; }
+.control label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.control output { font: 600 13px var(--mono); color: var(--accent-ink); text-transform: none; letter-spacing: 0; }
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; padding: 7px 0; border: 0; border-right: 1.5px solid var(--line); background: var(--card); font: 600 14px var(--mono); }
+.seg button:last-child { border-right: 0; }
+.seg button { transition: background-color 0.2s, color 0.2s; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.primary { width: 100%; height: 40px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--accent-ink); color: var(--on-accent); font: 700 16px var(--cond); letter-spacing: 0.06em; text-transform: uppercase; transition: filter 0.2s, translate 0.15s; }
+.primary:hover { filter: brightness(1.08); }
+.primary:active { translate: 0 1px; }
+.sums { margin: 12px 0 4px; }
+.sums .eq { margin: 6px 0; }
+.sums .note { margin: 10px 0 0; }
+.panel__body h3 { margin: 16px 0 4px; font-size: 16px; font-weight: 700; }
+.small { font-size: 14px; line-height: 19px; color: var(--muted); }
+.features li span b { color: var(--ink); }
+
+/* ---------- Lesson strip ---------- */
+.strip { grid-area: strip; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.strip a { flex: 0 0 196px; height: 74px; display: flex; align-items: center; padding: 0 16px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; font-size: 15px; font-weight: 600; text-decoration: none; transition: border-color 0.2s, translate 0.25s var(--ease); }
+.strip a:hover { translate: 0 -2px; }
+.strip a[aria-current] { border: 2px solid var(--accent-ink); }
+
+/* ---------- One lesson: no lesson strip ---------- */
+.bench.is-single { grid-template: "head head" auto "stage panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(320px, 28vw, 440px); }
+
+/* ---------- "Seen from Earth" window and the not-to-scale note ---------- */
+.eye { position: absolute; left: 14px; top: 14px; z-index: 2; margin: 0; width: 184px; padding: 10px 12px 12px; display: grid; justify-items: center; gap: 2px;
+  background: var(--glass); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: 0 12px 26px -18px #3c2d1499; pointer-events: none; }
+.eye figcaption { justify-self: start; font: 700 13px var(--cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.eye__sky { width: 150px; height: 150px; margin: 6px 0 6px; border-radius: 50%; overflow: hidden; outline: 2.5px solid var(--accent); outline-offset: 2px;
+  background:
+    radial-gradient(1px 1px at 22% 30%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 18%, var(--star) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 85% 70%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 14% 74%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 60% 88%, var(--star) 50%, transparent 51%),
+    radial-gradient(circle at 50% 40%, var(--sky-glow), var(--sky) 70%); }
+.eye__sky canvas { display: block; width: 100%; height: 100%; }
+.eye__name { font: 700 19px var(--cond); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); text-align: center; line-height: 1.1; }
+.eye__lit { font: 600 13px var(--mono); color: var(--accent-ink); }
+.scale-note { position: absolute; right: 14px; top: 14px; z-index: 2; margin: 0; max-width: 250px; padding: 7px 12px; border-radius: 12px; background: var(--glass); border: 1.5px solid var(--line);
+  font-size: 13px; line-height: 17px; color: var(--text); pointer-events: none; }
+.scale-note b { color: var(--ink); }
+
+/* ---------- Slider ticks ---------- */
+.ticks { position: relative; height: 16px; margin: 2px 8px 0; font: 600 11px var(--cond); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ticks span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
+.ticks span:first-child { translate: -8px 0; }
+.ticks span:last-child { translate: calc(-100% + 8px) 0; }
+
+/* ---------- Phase list (the third view) ---------- */
+.phase-list { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 2px; }
+.phase-list button { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; padding: 5px 8px; border: 1.5px solid transparent; border-radius: 10px; background: none; text-align: left; transition: background-color 0.3s, border-color 0.3s; }
+.phase-list button:hover { background: var(--line-soft); }
+.phase-list button[aria-current] { background: color-mix(in oklab, var(--accent) 13%, var(--card)); border-color: var(--accent); }
+.phase-list svg { width: 28px; height: 28px; }
+.phase-list .dark { fill: #3a3f4f; }
+.phase-list .lit { fill: #f1e9d6; }
+.phase-list .rim { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+.pl__name { font-weight: 600; color: var(--ink); font-size: 15px; line-height: 1.15; }
+.pl__name small, .pl__num small { display: block; font: 400 12.5px var(--sans); color: var(--muted); }
+.pl__num { font: 600 13.5px var(--mono); color: var(--ink); text-align: right; }
+.pl__num small { font-family: var(--mono); font-size: 11.5px; }
+.panel__body p { margin: 8px 0; }
+.panel__body .small b { color: var(--ink); }
+
+/* ---------- Compact: stage on top, everything else scrolls ---------- */
+@media (max-width: 899px), (max-aspect-ratio: 19/20) {
+  .bench { height: auto; min-height: 100dvh; grid-template: "head" auto "stage" clamp(280px, 48dvh, 640px) "strip" auto "panel" auto / minmax(0, 1fr); }
+  /* Keep the model in view while the panel scrolls, so actions and controls are seen working. */
+  .stage { position: sticky; top: 8px; z-index: 3; box-shadow: 0 10px 24px -18px #0006; }
+  .callout, .leaders { display: none; } /* cards do not fit; keep only the readout pill (and drop the cards' leader lines with them) */
+  .hint { display: none; }
+  .bench.is-single { grid-template: "head" auto "stage" clamp(300px, 52dvh, 640px) "panel" auto / minmax(0, 1fr); }
+  /* The Earth view becomes a compact row: sky on the left, name and numbers beside it. */
+  .eye { left: 8px; top: 8px; width: auto; grid-template: "sky cap" auto "sky name" auto "sky lit" auto / 64px auto; justify-items: start; align-items: center; column-gap: 10px; row-gap: 0; padding: 7px 12px 7px 8px; border-radius: 14px; }
+  .eye figcaption { grid-area: cap; font-size: 10.5px; }
+  .eye__sky { grid-area: sky; width: 64px; height: 64px; margin: 0; outline-width: 2px; }
+  .eye__name { grid-area: name; font-size: 15px; text-align: left; }
+  .eye__lit { grid-area: lit; font-size: 11.5px; }
+  .scale-note { right: 8px; top: 8px; font-size: 12px; line-height: 15px; padding: 5px 9px; }
+  .scale-note span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .leaders { transition-delay: 0s; }
+}
+</style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="app" class="bench"></div>
+  <noscript>These lessons need JavaScript and WebGL.</noscript>
+  <script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+const __m = {};
+__m["js/engine/stage3d.js"] = (() => {
+// 3D workbench stage: orthographic camera at a fixed drafting angle, soft
+// lighting, an ink-outline post pass, keyed parts that drop in and out, HTML
+// callouts pinned to 3D anchors, and render-on-demand.
+//
+// The look is "technical illustration", not realism: plain standard materials,
+// no textures, one dark outline on every solid, soft contact shadow on paper.
+
+
+
+
+const EASE = {
+  linear: (t) => t,
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
+  out: (t) => 1 - (1 - t) ** 3,
+  in: (t) => t * t * t,
+  back: (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+};
+
+const MOTION3D = {
+  camera: 1300,
+  partIn: { dur: 720, stagger: 130, from: 46 },
+  partOut: 420,
+  partMove: 800,
+  calloutDelay: 1000,
+};
+
+const DEG = Math.PI / 180;
+const HOME = { az: 36 * DEG, el: 43 * DEG };
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Extended for the Moon-phases lesson (see notes):
+//   - `shadowFrom` places the light that casts the soft floor shadow;
+//   - `onRender(fn)` runs fn after every frame (a second view kept in step);
+//   - a left drag turns the model freely (right drag or Shift+drag pans);
+//   - the home angle can be set per lesson (home({ az, el })) and callouts
+//     hide when the view leaves THAT angle, not the starter's fixed one.
+function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacity = 0.3, zoom = 7, shadowFrom = [70, 104, -34] } = {}) {
+  host.innerHTML = `<canvas></canvas><svg class="leaders" aria-hidden="true"></svg><div class="callouts"></div>`;
+  const canvas = host.querySelector('canvas');
+  const leaders = host.querySelector('.leaders');
+  const calloutLayer = host.querySelector('.callouts');
+
+  // ---------- Renderer ----------
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+  renderer.setClearColor(0x000000, 0); // transparent: the page's paper shows through
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so the shadow has no hard rim
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+  const view = { target: new THREE.Vector3(0, 8, 0), az: HOME.az, el: HOME.el, zoom };
+  const homeAngle = { az: HOME.az, el: HOME.el }; // the angle callouts are laid out for
+
+  // Layer 0 = solids (outlined, pickable). Layer 1 = floor, glows, markers.
+  camera.layers.enable(1);
+
+  // Soft, even light: a dim sky, one warm key, and a faint studio reflection
+  // so rounded edges pick up a highlight instead of looking flat.
+  scene.add(new THREE.HemisphereLight('#fffaf3', '#c2ae90', 0.5));
+  const key = new THREE.DirectionalLight('#fff6ea', 1.2);
+  key.position.set(-55, 100, 62);
+  scene.add(key);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.4;
+  pmrem.dispose();
+  // A near-black light that exists only to cast one soft shadow on the paper.
+  const caster = new THREE.DirectionalLight('#ffffff', 0.001);
+  caster.position.set(...shadowFrom);
+  caster.castShadow = true;
+  caster.shadow.mapSize.set(2048, 2048);
+  Object.assign(caster.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 20, far: 320 });
+  caster.shadow.radius = 11;
+  caster.shadow.blurSamples = 20;
+  caster.shadow.bias = -0.0004;
+  scene.add(caster, caster.target);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShadowMaterial({ color: shadow, opacity: shadowOpacity, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  floor.layers.set(1);
+  scene.add(floor);
+
+  // ---------- Ink outline: colour pass + normal/depth pass + edge shader ----------
+  const rtColor = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+  const rtNormal = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  rtNormal.depthTexture = new THREE.DepthTexture(4, 4);
+  const normalMat = new THREE.MeshNormalMaterial();
+  const quadScene = new THREE.Scene();
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  // The line is found by comparing each pixel with PAIRS of opposite neighbours
+  // in four directions. Three things make it even instead of patchy:
+  //   - depth is tested by its second difference, which is zero on any flat
+  //     slope, so a tilted plank gets no stray lines along its length;
+  //   - thresholds are smoothsteps, never hard steps, so a line fades in;
+  //   - a fainter ring half as far out again feathers the line's edge.
+  const edgeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tColor: { value: rtColor.texture }, tNormal: { value: rtNormal.texture }, tDepth: { value: rtNormal.depthTexture },
+      texel: { value: new THREE.Vector2() }, ink: { value: new THREE.Color(ink) },
+      thickness: { value: 1.3 }, depthRange: { value: 1 }, depthStep: { value: 0.35 }, creaseStep: { value: 0.22 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tColor, tNormal, tDepth; uniform vec2 texel; uniform vec3 ink;
+      uniform float thickness, depthRange, depthStep, creaseStep; varying vec2 vUv;
+
+      // Orthographic depth is linear, so this is distance along the view axis in scene units.
+      float depthAt(vec2 uv) { return texture2D(tDepth, uv).r * depthRange; }
+
+      float pairEdge(vec2 off, vec4 n0, float d0) {
+        vec4 na = texture2D(tNormal, vUv + off), nb = texture2D(tNormal, vUv - off);
+        float e = max(abs(na.a - n0.a), abs(nb.a - n0.a));               // object against paper
+        if (n0.a > 0.5) {
+          float da = depthAt(vUv + off), db = depthAt(vUv - off);
+          float bend = abs(da + db - 2.0 * d0);                          // zero on a flat slope
+          float jump = max(na.a > 0.5 ? abs(da - d0) : 0.0, nb.a > 0.5 ? abs(db - d0) : 0.0);
+          e = max(e, smoothstep(depthStep, depthStep * 2.0, min(bend, jump * 2.0))); // one thing in front of another
+          vec3 c = n0.xyz * 2.0 - 1.0;
+          float ca = na.a > 0.5 ? 1.0 - dot(c, na.xyz * 2.0 - 1.0) : 0.0;
+          float cb = nb.a > 0.5 ? 1.0 - dot(c, nb.xyz * 2.0 - 1.0) : 0.0;
+          e = max(e, 0.9 * smoothstep(creaseStep, creaseStep * 2.2, max(ca, cb)));   // faces meeting at an angle
+        }
+        return e;
+      }
+
+      void main() {
+        vec4 col = texture2D(tColor, vUv);
+        vec4 n0 = texture2D(tNormal, vUv);
+        float d0 = depthAt(vUv);
+        vec2 o = texel * thickness;
+        float e = max(max(pairEdge(vec2(o.x, 0.0), n0, d0), pairEdge(vec2(0.0, o.y), n0, d0)),
+                      max(pairEdge(o * 0.7071, n0, d0), pairEdge(vec2(o.x, -o.y) * 0.7071, n0, d0)));
+        vec2 o2 = o * 1.5;
+        e = max(e, 0.35 * max(pairEdge(vec2(o2.x, 0.0), n0, d0), pairEdge(vec2(0.0, o2.y), n0, d0)));
+        // The colour pass is premultiplied (soft shadow, antialiased rims):
+        // un-multiply, lay the ink over it by coverage, convert, multiply back.
+        vec3 rgb = col.a > 0.0 ? col.rgb / col.a : vec3(0.0);
+        float a = col.a + e * (1.0 - col.a);
+        gl_FragColor = vec4((rgb * col.a * (1.0 - e) + ink * e) / max(a, 1e-4), a);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb *= gl_FragColor.a;
+      }`,
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
+  });
+  quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), edgeMat));
+
+  // ---------- Tweens and the on-demand loop ----------
+  const tweens = new Set();
+  const renderHooks = new Set();
+  let dirty = true;
+  let raf = 0;
+  const invalidate = () => { dirty = true; if (!raf) raf = requestAnimationFrame(frame); };
+
+  function tween({ dur = 600, delay = 0, ease = 'inOut', update, done }) {
+    if (reducedMotion()) { dur = Math.min(dur, 1); delay = 0; }
+    const t = { t0: performance.now() + delay, dur, ease: EASE[ease], update, done };
+    t.cancel = () => tweens.delete(t); // stop where it is; `done` does not run
+    tweens.add(t);
+    invalidate();
+    return t;
+  }
+
+  function frame(now) {
+    raf = 0;
+    for (const t of [...tweens]) {
+      if (now < t.t0) continue;
+      const k = t.dur > 0 ? Math.min(1, (now - t.t0) / t.dur) : 1;
+      t.update(t.ease(k), k);
+      if (k >= 1) { tweens.delete(t); t.done?.(); }
+      dirty = true;
+    }
+    if (dirty) { dirty = false; render(); }
+    if (tweens.size) raf = requestAnimationFrame(frame); // otherwise sleep
+  }
+
+  function placeCamera() {
+    const w = host.clientWidth, h = host.clientHeight;
+    const hw = w / (2 * view.zoom), hh = h / (2 * view.zoom);
+    Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh });
+    const c = Math.cos(view.el);
+    camera.position.set(Math.sin(view.az) * c, Math.sin(view.el), Math.cos(view.az) * c).multiplyScalar(420).add(view.target);
+    camera.lookAt(view.target);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  function render() {
+    placeCamera();
+    edgeMat.uniforms.depthRange.value = camera.far - camera.near;
+    renderer.setRenderTarget(rtNormal);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    camera.layers.set(0);
+    scene.overrideMaterial = normalMat;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    camera.layers.enable(1);
+    renderer.setRenderTarget(rtColor);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(quadScene, quadCam);
+    // Callout cards are laid out for the home angle. Once the learner turns the
+    // bench they would cover the model, so only the small readouts stay.
+    const turned = Math.abs(Math.atan2(Math.sin(view.az - homeAngle.az), Math.cos(view.az - homeAngle.az))) > 0.06 || Math.abs(view.el - homeAngle.el) > 0.06;
+    host.classList.toggle('is-away', turned);
+    layoutCallouts();
+    for (const fn of renderHooks) fn();
+  }
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(2, Math.max(1.5, devicePixelRatio)); // supersample on 1x screens: outlines need it
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    rtColor.setSize(w * dpr, h * dpr);
+    rtNormal.setSize(w * dpr, h * dpr);
+    edgeMat.uniforms.texel.value.set(1 / (w * dpr), 1 / (h * dpr));
+    edgeMat.uniforms.thickness.value = 1.15 * dpr; // a little over 1 CSS px either side of the edge
+    leaders.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    invalidate();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+
+  // ---------- Parts: diff by id + key ----------
+  const parts = new Map(); // id -> { group, key }
+  const bounds = new THREE.Box3();
+  const box3 = new THREE.Box3();
+  let homeView = { target: [0, 8, 0], zoom };
+  let homeExtent = null; // projected half-width / half-height of the bench at the home angle
+
+  /**
+   * specs: [{ id, key?, build: () => Object3D, at: [x, y, z], rotY? }]
+   * Same id and key: stays, glides to its new place. Same id, new key: swapped.
+   * Missing: leaves. New: drops in, staggered. This is what makes a lesson
+   * change feel like the bench being re-arranged rather than reloaded.
+   */
+  function setParts(specs) {
+    bounds.makeEmpty();
+    const next = new Set(specs.map((s) => s.id));
+    for (const [id, p] of parts) {
+      if (!next.has(id) || specs.find((s) => s.id === id).key !== p.key) { leave(p.group); parts.delete(id); }
+    }
+    let i = 0;
+    for (const s of specs) {
+      const at = new THREE.Vector3(...s.at);
+      const have = parts.get(s.id);
+      if (have) {
+        const from = have.group.position.clone();
+        if (from.distanceTo(at) > 0.01) tween({ dur: MOTION3D.partMove, update: (e, k) => { have.group.position.lerpVectors(from, at, e); have.group.position.y += Math.sin(Math.PI * k) * (s.hop ?? 10); } });
+        bounds.union(box3.setFromObject(have.group).translate(at.clone().sub(have.group.position)));
+        continue;
+      }
+      const group = s.build();
+      group.rotation.y = s.rotY || 0;
+      group.traverse((o) => { if (o.isMesh && o.layers.mask === 1) { o.castShadow = true; } });
+      group.position.copy(at);
+      bounds.union(box3.setFromObject(group)); // measured at rest, before the drop-in pose
+      group.position.copy(at).setY(at.y + MOTION3D.partIn.from);
+      group.scale.setScalar(0.001);
+      group.visible = false;
+      scene.add(group);
+      parts.set(s.id, { group, key: s.key });
+      tween({
+        dur: MOTION3D.partIn.dur, delay: 220 + MOTION3D.partIn.stagger * i++, ease: 'linear',
+        update: (_, k) => { group.visible = true; group.position.y = at.y + MOTION3D.partIn.from * (1 - EASE.out(k)); group.scale.setScalar(Math.max(0.001, EASE.back(k))); },
+      });
+    }
+    frameHome();
+    invalidate();
+  }
+
+  // Home view: centre the whole bench and zoom so it fills about 70% of the stage.
+  function frameHome() {
+    if (bounds.isEmpty()) return;
+    const c = bounds.getCenter(new THREE.Vector3());
+    const { az, el } = homeAngle;
+    const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const up = new THREE.Vector3(-Math.sin(el) * Math.sin(az), Math.cos(el), -Math.sin(el) * Math.cos(az));
+    let rw = 1, rh = 1;
+    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+      const d = v.set(x, y, z).sub(c);
+      rw = Math.max(rw, Math.abs(d.dot(right))); rh = Math.max(rh, Math.abs(d.dot(up)));
+    }
+    homeExtent = { rw, rh };
+    homeView = { target: [c.x, c.y, c.z], zoom: fitZoom() };
+  }
+
+  /** Zoom that makes the bench fill fw of the stage's half-width and fh of its half-height. */
+  function fitZoom([fw, fh] = [0.36, 0.3]) {
+    if (!homeExtent) return zoom;
+    return Math.min(22, (host.clientWidth * fw) / homeExtent.rw, (host.clientHeight * fh) / homeExtent.rh);
+  }
+
+  /** Reveal a kit.wire() mesh from its first end to its last. */
+  function drawIn(mesh, { dur = 620, delay = 0 } = {}) {
+    const n = mesh.userData.indexCount;
+    tween({ dur, delay, update: (e) => mesh.geometry.setDrawRange(0, Math.floor((n * e) / 6) * 6) });
+  }
+
+  function leave(group) {
+    const y = group.position.y;
+    tween({ dur: MOTION3D.partOut, ease: 'in', update: (e) => { group.scale.setScalar(Math.max(0.001, 1 - e)); group.position.y = y + 30 * e; }, done: () => { scene.remove(group); dispose(group); } });
+  }
+
+  function dispose(root) {
+    root.traverse((o) => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
+  }
+
+  // ---------- Callouts: HTML cards with dashed leaders to 3D anchors ----------
+  let callouts = [];
+  const v = new THREE.Vector3();
+
+  /** list: [{ anchor: 'partId' | 'partId.anchorName' | [x,y,z], title, body, dx, dy, pill? }] */
+  function setCallouts(list) {
+    calloutLayer.innerHTML = '';
+    leaders.innerHTML = '';
+    // Leader lines fade in with their cards instead of hanging alone for a second.
+    leaders.classList.remove('is-in');
+    requestAnimationFrame(() => leaders.classList.add('is-in'));
+    callouts = list.map((c, i) => {
+      const el = document.createElement(c.pill ? 'div' : 'article');
+      el.className = c.pill ? 'readout' : 'callout';
+      el.innerHTML = c.pill ? c.title : `<h3>${c.title}</h3><p>${c.body || ''}</p>`;
+      el.style.transitionDelay = `${(reducedMotion() ? 0 : MOTION3D.calloutDelay) + i * 60}ms`;
+      calloutLayer.append(el);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', 4);
+      if (!c.pill) leaders.append(line, dot);
+      requestAnimationFrame(() => el.classList.add('is-in'));
+      return { ...c, el, line, dot };
+    });
+    invalidate();
+  }
+
+  /** Change a callout's text in place (live readings) without rebuilding it. */
+  function setCalloutText(i, title, body = '') {
+    const c = callouts[i];
+    if (!c) return;
+    c.el.innerHTML = c.pill ? title : `<h3>${title}</h3><p>${body}</p>`;
+    invalidate();
+  }
+
+  /** Move one callout to another anchor or offset without rebuilding it. */
+  function moveCallout(i, { anchor, dx, dy } = {}) {
+    const c = callouts[i];
+    if (!c || (c.anchor === (anchor ?? c.anchor) && c.dx === (dx ?? c.dx) && c.dy === (dy ?? c.dy))) return;
+    Object.assign(c, anchor != null ? { anchor } : {}, dx != null ? { dx } : {}, dy != null ? { dy } : {});
+    invalidate();
+  }
+
+  const warned = new Set();
+  function anchorPoint(anchor) {
+    if (Array.isArray(anchor)) return v.set(...anchor);
+    const [id, name] = anchor.split('.');
+    const group = parts.get(id)?.group;
+    if (!group) return null;
+    const node = name ? group.getObjectByName(name) : group;
+    if (name && !node && !warned.has(anchor)) { warned.add(anchor); console.warn(`callout anchor "${anchor}" not found; using the part's origin`); }
+    return (node || group).getWorldPosition(v);
+  }
+
+  function layoutCallouts() {
+    const w = host.clientWidth, h = host.clientHeight;
+    for (const c of callouts) {
+      const p = anchorPoint(c.anchor);
+      if (!p) { c.el.style.visibility = 'hidden'; continue; }
+      c.el.style.visibility = '';
+      p.project(camera);
+      const ax = (p.x * 0.5 + 0.5) * w, ay = (-p.y * 0.5 + 0.5) * h;
+      // Keep cards inside the stage; the leader still reaches the real anchor.
+      const mw = c.el.offsetWidth / 2 + 8, mh = c.el.offsetHeight / 2 + 8;
+      const cx = Math.min(w - mw, Math.max(mw, ax + (c.dx || 0)));
+      const cy = Math.min(h - mh, Math.max(mh, ay + (c.dy || 0)));
+      c.el.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -50%)`;
+      if (c.pill) continue;
+      // Leave the card from the edge nearest the anchor, with one elbow.
+      const ey = cy + (c.dy < 0 ? 1 : -1) * (c.el.offsetHeight / 2);
+      c.line.setAttribute('d', `M${cx.toFixed(1)} ${ey.toFixed(1)}L${cx.toFixed(1)} ${((ey + ay) / 2).toFixed(1)}L${ax.toFixed(1)} ${ay.toFixed(1)}`);
+      c.dot.setAttribute('cx', ax); c.dot.setAttribute('cy', ay);
+    }
+  }
+
+  // ---------- Camera moves and controls ----------
+  function flyTo({ target, az = view.az, el = view.el, zoom: z = view.zoom }, dur = MOTION3D.camera) {
+    const from = { t: view.target.clone(), az: view.az, el: view.el, z: Math.log(view.zoom) };
+    const to = target ? new THREE.Vector3(...target) : from.t;
+    tween({ dur, update: (e) => { view.target.lerpVectors(from.t, to, e); view.az = from.az + (az - from.az) * e; view.el = from.el + (el - from.el) * e; view.zoom = Math.exp(from.z + (Math.log(z) - from.z) * e); } });
+  }
+  const turn = (dir) => flyTo({ az: view.az + dir * 90 * DEG }, 620); // quarter turns keep the drafting angle
+  const zoomBy = (f) => flyTo({ zoom: Math.min(22, Math.max(3, view.zoom * f)) }, 300);
+
+  let drag = null;
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('pointercancel', () => { drag = null; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const mx = e.clientX - drag.x, my = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!drag.pan) {
+      // Turn round the model; tilt between a low view and straight down.
+      view.az -= mx * 0.0075;
+      view.el = Math.min(88 * DEG, Math.max(8 * DEG, view.el + my * 0.0055));
+      return invalidate();
+    }
+    const dx = mx / view.zoom, dy = my / view.zoom;
+    // Pan on the ground plane, in the camera's own left/forward directions.
+    view.target.x -= Math.cos(view.az) * dx + (Math.sin(view.az) * dy) / Math.sin(view.el);
+    view.target.z -= -Math.sin(view.az) * dx + (Math.cos(view.az) * dy) / Math.sin(view.el);
+    invalidate();
+  });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = Math.min(22, Math.max(3, view.zoom * Math.exp(-e.deltaY * 0.0018))); invalidate(); }, { passive: false });
+
+  /**
+   * Change the ink and shadow colours (a theme switch). Draws at once rather
+   * than on the next frame, so a view transition captures the new look.
+   */
+  function setLook({ ink: i, shadow: sh, shadowOpacity: so } = {}) {
+    if (i) edgeMat.uniforms.ink.value.set(i);
+    if (sh) floor.material.color.set(sh);
+    if (so != null) floor.material.opacity = so;
+    dirty = false;
+    render();
+  }
+
+  resize();
+  return {
+    scene, camera, view, tween, invalidate, setParts, setCallouts, setCalloutText, moveCallout, drawIn, flyTo, turn, zoomBy, setLook,
+    part: (id) => parts.get(id)?.group,
+    // v2.fit = [fw, fh] re-fits the auto-framing to a different share of the
+    // stage (tall benches need more than the default 30% of the height); it
+    // follows the stage size, unlike a fixed zoom.
+    home: ({ fit, ...v2 } = {}) => {
+      homeAngle.az = v2.az ?? HOME.az; homeAngle.el = v2.el ?? HOME.el;
+      frameHome(); // re-measure the bench from the home angle actually used
+      flyTo({ ...homeView, ...(fit ? { zoom: fitZoom(fit) } : {}), ...v2, az: homeAngle.az, el: homeAngle.el }, 1100);
+    },
+    /** fn() runs after every rendered frame; returns a function that removes it. */
+    onRender: (fn) => { renderHooks.add(fn); return () => renderHooks.delete(fn); },
+    renderer,
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); for (const p of parts.values()) dispose(p.group); renderer.dispose(); rtColor.dispose(); rtNormal.dispose(); host.innerHTML = ''; },
+  };
+}
+return { EASE, MOTION3D, createStage3D };
+})();
+__m["js/theme.js"] = (() => {
+// Theme switching that feels fluid instead of flipping.
+//
+// With the View Transitions API the browser keeps a picture of the old theme
+// on screen while the new one is revealed through a circle that grows out of
+// the toggle button. Where the API is missing, every colour eases across
+// instead (the .is-theming rule in the stylesheet). With reduced motion on,
+// the theme simply changes.
+//
+// The stylesheet must switch off the default cross-fade, or both play at once:
+//   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+const THEME_MOTION = { reveal: 620, ease: 'cubic-bezier(0.4, 0, 0.2, 1)', fade: 520 };
+
+const ICON = {
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+};
+
+/**
+ * Draw the tab icon in the current accent colour, so a new skin or brand
+ * colour needs no hand-edited favicon. Call once at start; switchTheme()
+ * calls it again because some skins change the accent in dark mode.
+ */
+function paintFavicon() {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (!accent) return;
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='${accent}'/></svg>`;
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+/** Draw the icon for the theme the button would switch TO, and name it. */
+function paintToggle(btn) {
+  const dark = currentTheme() === 'dark';
+  btn.innerHTML = dark ? ICON.sun : ICON.moon;
+  btn.setAttribute('aria-label', dark ? 'Switch to the light theme' : 'Switch to the dark theme');
+}
+
+/**
+ * Flip the theme, revealing the new one from `btn`.
+ * `onApply(theme)` runs at the moment the page changes: use it for anything
+ * that does not follow CSS on its own, such as a WebGL scene's ink colour.
+ * Returns the new theme name so the caller can save it.
+ */
+function switchTheme(btn, { onApply } = {}) {
+  const root = document.documentElement;
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const apply = () => { root.dataset.theme = next; paintToggle(btn); paintFavicon(); onApply?.(next); };
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return next; }
+
+  if (!document.startViewTransition) {
+    root.classList.add('is-theming');
+    apply();
+    setTimeout(() => root.classList.remove('is-theming'), THEME_MOTION.fade);
+    return next;
+  }
+
+  // Grow from the centre of the button to the farthest corner of the window.
+  const box = btn.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready
+    .then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: THEME_MOTION.reveal, easing: THEME_MOTION.ease, pseudoElement: '::view-transition-new(root)' },
+    ))
+    .catch(() => { /* transition skipped (tab hidden, or a newer one started): the theme is already applied */ });
+  return next;
+}
+return { THEME_MOTION, paintFavicon, currentTheme, paintToggle, switchTheme };
+})();
+__m["js/engine/kit.js"] = (() => {
+// Modelling kit. Everything is procedural: no model files, no image textures.
+// Work in real units (here 1 unit = 1 cm) so parts fit each other without
+// guessing, and name the points other things attach to with anchor().
+//
+// The house shape is SOFT: outlines have rounded corners and every solid has
+// a small bevel where its faces meet. A soft edge catches a highlight, keeps
+// the ink line calm at corners, and makes a part read as a moulded object
+// instead of a CAD block. Reach for plate / rbox / rcyl / profile first and
+// keep the sharp box() and cyl() for things that really are sharp or tiny.
+
+
+
+
+
+const CREASE = Math.PI / 4.5; // faces within 40 degrees of each other shade as one smooth surface
+
+/** Plain standard material. Colour does the work; keep roughness high. */
+const mat = (color, rough = 0.6, metal = 0, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+
+// ---------- Outlines ----------
+
+/** Closed outline through [x, y] points with every corner rounded by r. */
+function roundedShape(points, r) {
+  const shape = new THREE.Shape();
+  const n = points.length;
+  const toward = (p, q) => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const k = Math.min(r, len / 2) / len;
+    return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  };
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const a = toward(p, points[(i - 1 + n) % n]), b = toward(p, points[(i + 1) % n]);
+    if (i === 0) shape.moveTo(...a); else shape.lineTo(...a);
+    shape.quadraticCurveTo(p[0], p[1], b[0], b[1]);
+  }
+  shape.closePath();
+  return shape;
+}
+
+/** Rounded rectangle outline, centred. r may be up to half the shorter side (a pill). */
+function roundedRect(w, d, r) {
+  const x = w / 2, y = d / 2;
+  r = Math.max(0.001, Math.min(r, x, y));
+  const s = new THREE.Shape();
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+
+function extruded(shape, length, bevel) {
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.001, length - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 20,
+  });
+  geo.translate(0, 0, bevel); // now spans 0 .. length along the extrusion
+  return toCreasedNormals(geo, CREASE);
+}
+
+// ---------- Solids ----------
+
+/**
+ * A flat outline raised from the floor, with softened top and bottom edges:
+ * boards, bases, beams, lids, anything cut from sheet. The outline is drawn
+ * on the floor plane (x across, y towards the back) and its base sits at y.
+ */
+function raised(shape, h, material, { y = 0, bevel = Math.min(0.6, h * 0.22) } = {}) {
+  const geo = extruded(shape, h, bevel);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, material);
+  m.position.y = y;
+  return m;
+}
+
+/**
+ * Rounded-rectangle plate sitting ON y: w along x, d along z, h tall.
+ * `r` is the corner radius seen from above; `bevel` softens the top and bottom
+ * edges. Outer size is exactly w x h x d.
+ */
+function plate(w, h, d, material, x = 0, y = 0, z = 0, { r = Math.min(w, d) * 0.18, bevel = Math.min(0.6, h * 0.22) } = {}) {
+  bevel = Math.min(bevel, h * 0.45, Math.min(w, d) * 0.2); // a thin plate cannot take a big bevel
+  const m = raised(roundedRect(w - 2 * bevel, d - 2 * bevel, Math.max(0.01, r - bevel)), h, material, { y, bevel });
+  m.position.x = x; m.position.z = z;
+  return m;
+}
+
+/**
+ * A side-view outline given thickness: wedges, brackets, ramps, hooks. Points
+ * are [x, y] with y up; the solid is centred on z and `d` deep, with rounded
+ * corners (r) and softened front and back edges (bevel).
+ */
+function profile(points, d, material, { r = 1, bevel = 0.5 } = {}) {
+  // The bevel grows the outline, so pull the points in by the same amount first.
+  const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length;
+  const inset = points.map(([px, py]) => {
+    const len = Math.hypot(px - cx, py - cy) || 1;
+    return [px - ((px - cx) / len) * bevel * 1.4, py - ((py - cy) / len) * bevel * 1.4];
+  });
+  const geo = extruded(roundedShape(inset, r), d, bevel);
+  geo.translate(0, 0, -d / 2);
+  return new THREE.Mesh(geo, material);
+}
+
+/** Triangular block lying along z: base width w, height h, depth d, soft corners. */
+function wedge(w, h, d, material, opts) {
+  return profile([[-w / 2, 0], [w / 2, 0], [0, h]], d, material, opts);
+}
+
+/**
+ * Box with every edge softened, sitting ON y. For anything a hand would pick
+ * up. Default radius is 12% of the shortest side.
+ */
+function rbox(w, h, d, material, x = 0, y = 0, z = 0, r = Math.min(w, h, d) * 0.12) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 6, r), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/**
+ * Upright cylinder with rounded shoulders, sitting ON y: weights, knobs,
+ * cans, wheels on their side, buttons. `edge` is the shoulder radius.
+ */
+function rcyl(r, h, material, x = 0, y = 0, z = 0, { edge = Math.min(r, h) * 0.22, segments = 48 } = {}) {
+  const pts = [new THREE.Vector2(0, 0)];
+  const arc = (cx, cy, from, to) => { for (let i = 0; i <= 6; i++) { const t = from + ((to - from) * i) / 6; pts.push(new THREE.Vector2(cx + Math.cos(t) * edge, cy + Math.sin(t) * edge)); } };
+  arc(r - edge, edge, -Math.PI / 2, 0);
+  arc(r - edge, h - edge, 0, Math.PI / 2);
+  pts.push(new THREE.Vector2(0, h));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, segments), material);
+  m.position.set(x, y, z);
+  return m;
+}
+
+/** Rod with round ends lying along x, centred: batteries, handles, pegs, pills. */
+function capsule(r, length, material) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, length - 2 * r), 10, 32), material);
+  m.rotation.z = Math.PI / 2;
+  return m;
+}
+
+/** Sharp box sitting ON y. Only for things that are sharp or too small to round. */
+function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/** Sharp upright cylinder sitting ON y: pins, posts, thin rods. */
+function cyl(r, h, material, x = 0, y = 0, z = 0, segments = 32) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, segments), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/**
+ * A wire, rope or hose between two points, arched upward. It is created
+ * undrawn; reveal it with stage.drawIn(mesh) so it appears to be plugged in.
+ */
+function wire(from, to, { color = '#d64a3a', arch = 10, radius = 1 } = {}) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+  const up = new THREE.Vector3(0, arch, 0);
+  const curve = new THREE.CubicBezierCurve3(a, a.clone().add(up), b.clone().add(up), b);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, radius, 12), mat(color, 0.45));
+  m.userData.indexCount = m.geometry.index.count;
+  m.geometry.setDrawRange(0, 0);
+  return m;
+}
+
+/** A named empty: where callout leaders and readouts attach. */
+function anchor(name, x, y, z) {
+  const o = new THREE.Object3D();
+  o.name = name;
+  o.position.set(x, y, z);
+  return o;
+}
+
+function group(...children) {
+  const g = new THREE.Group();
+  if (children.length) g.add(...children);
+  return g;
+}
+
+/**
+ * Label painted on a canvas: scales, markings, text on parts. It lies flat;
+ * for a vertical face set `mesh.rotation.x = 0`. For live text call
+ * `mesh.userData.redraw(draw?)`, which clears and repaints the canvas.
+ */
+function decal(w, h, draw, px = 12) {
+  const c = document.createElement('canvas');
+  c.width = w * px; c.height = h * px;
+  const ctx = c.getContext('2d');
+  ctx.scale(px, px);
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.rotation.x = -Math.PI / 2;
+  m.layers.set(1); // not outlined
+  m.userData.redraw = (fn = draw) => { ctx.clearRect(0, 0, w, h); fn(ctx, w, h); tex.needsUpdate = true; };
+  return m;
+}
+return { mat, roundedShape, roundedRect, raised, plate, profile, wedge, rbox, rcyl, capsule, box, cyl, wire, anchor, group, decal };
+})();
+__m["js/lessons/moon.js"] = (() => {
+// Phases of the Moon: a table-top model. A lamp (the Sun) stands to one side,
+// the Earth sits on a stand in the middle, and an arm carries the Moon round
+// the Earth. One control: the day of the Moon's cycle.
+//
+// The light is the heart of it, so it is not left to the stage's studio lights:
+// the Earth and the Moon use their own material, which lights exactly the half
+// facing the lamp. Each frame the lit direction is measured from the bodies'
+// real positions in the scene, so the lit half faces the lamp at every moment,
+// including while parts drop in or glide. A small second camera looks at the
+// same Moon, with the same material, from the Earth: that is the "Seen from
+// Earth" window, so it cannot disagree with the model.
+//
+// Because the lamp is close (not 400 times further than the Moon, as the real
+// Sun is), the Moon's place on its path is solved so that the angle
+// lamp–Moon–Earth matches the real sky on each day. That makes the named
+// phases fall on the real days; on the model the quarters sit a little towards
+// the lamp, which is where a real lamp-and-ball model puts them too.
+
+
+const { mat, rcyl, cyl, capsule, anchor, group, decal } = __m["js/engine/kit.js"];
+
+// ---------- The numbers (all in one place) ----------
+const P = 29.5;            // days from one new moon to the next (really 29.53)
+const Q = P / 4;           // a quarter of the cycle, in days
+const NEAR = 1;            // days either side of new, quarter and full that take those names
+const H = 22;              // height of the Earth's and Moon's centres above the table (cm)
+const EARTH_R = 10;        // model sizes, cm: not to scale
+const MOON_R = 5;
+const ORBIT_R = 30;        // Earth centre to Moon centre
+const LAMP_X = -100;       // the lamp stands this far to the left of the Earth
+const BULB_R = 8;
+const ARM_Y = 5;           // height of the arm that carries the Moon
+const DIAL_R = ORBIT_R + 19;
+
+// Real sizes, for the "not to scale" sums (km). Model Earth radius = EARTH_R cm.
+const REAL = { earthR: 6371, moonR: 1737, moonDist: 384400, sunR: 695700, sunDist: 149.6e6 };
+const SCALE = EARTH_R / REAL.earthR; // cm of model per km
+const atModel = {
+  moonCm: 2 * REAL.moonR * SCALE,            // ≈ 5.5 cm across
+  moonM: (REAL.moonDist * SCALE) / 100,      // ≈ 6 m away
+  sunM: (2 * REAL.sunR * SCALE) / 100,       // ≈ 22 m across
+  sunKm: (REAL.sunDist * SCALE) / 100000,    // ≈ 2.3 km away
+};
+
+const COLOR = {
+  moon: '#efe7d6', maria: '#b8b0a2', ocean: '#3f7cc6', land: '#7db35c', ice: '#f2f5f7',
+  bulb: '#ffd35a', metal: '#4b5266', steel: '#aab1bd', wood: '#d3a56c', woodDark: '#a8743f', socket: '#30364a',
+};
+// Brightness of the dark side, in linear light (0.07 shows as about 30% grey on screen).
+const MODEL_NIGHT = 0.07;  // in the model, so you can still see the ball
+const EYE_NIGHT = 0.012;   // seen from Earth: a faint grey glow (earthshine)
+
+// ---------- Phases ----------
+const PHASES = [
+  { name: 'New moon', at: 0, about: 'The lit half faces away from you.' },
+  { name: 'Waxing crescent', about: 'A thin curve that grows each night.' },
+  { name: 'First quarter', at: Q, about: 'Half the disc: the right half.' },
+  { name: 'Waxing gibbous', about: 'More than half, still growing.' },
+  { name: 'Full moon', at: 2 * Q, about: 'You face the whole lit half.' },
+  { name: 'Waning gibbous', about: 'More than half, now shrinking.' },
+  { name: 'Last quarter', at: 3 * Q, about: 'Half the disc: the left half.' },
+  { name: 'Waning crescent', about: 'A thin curve that shrinks each night.' },
+];
+const wrap = (d) => ((d % P) + P) % P;
+const gap = (a, b) => { const g = Math.abs(wrap(a) - wrap(b)); return Math.min(g, P - g); };
+/** Share of the disc you see lit on day d (0 to 1). */
+const litShare = (d) => (1 - Math.cos((2 * Math.PI * d) / P)) / 2;
+
+function phaseIndex(d) {
+  for (let k = 0; k < 4; k++) if (gap(d, k * Q) <= NEAR + 1e-9) return 2 * k;
+  return 2 * Math.floor(wrap(d) / Q) + 1;
+}
+/** Day range and lit range of each phase, worked out from P and NEAR. */
+const RANGES = PHASES.map((p, i) => {
+  const from = i % 2 ? ((i - 1) / 2) * Q + NEAR : wrap(p.at - NEAR);
+  const to = i % 2 ? ((i + 1) / 2) * Q - NEAR : p.at + NEAR;
+  const mid = i % 2 ? (from + to) / 2 : p.at;
+  const a = litShare(from), b = litShare(to);
+  return { from, to, mid, litLo: Math.min(a, b), litHi: Math.max(a, b) };
+});
+
+// ---------- Where the Moon sits on day d ----------
+// The Moon's centre is at angle θ round the Earth: (R cos θ, H, −R sin θ), so
+// it goes anticlockwise seen from above, and θ = 180° (towards the lamp) is new
+// moon. The lamp is not far away, so θ is solved for the day: the angle at the
+// Moon between the lamp and the Earth (the phase angle) must equal the real
+// sky's, 180° at new moon falling to 0° at full moon.
+const phaseAngleAt = (psi) => {
+  const mx = -ORBIT_R * Math.cos(psi), mz = ORBIT_R * Math.sin(psi);
+  const ax = LAMP_X - mx, az = -mz, bx = -mx, bz = -mz;
+  return Math.acos(Math.max(-1, Math.min(1, (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz)))));
+};
+function thetaFor(day) {
+  const d = wrap(day), first = d <= P / 2;
+  const target = first ? Math.PI * (1 - (2 * d) / P) : Math.PI * ((2 * d) / P - 1);
+  let lo = 0, hi = Math.PI; // phaseAngleAt falls steadily from 180° to 0° over this range
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (phaseAngleAt(m) > target) lo = m; else hi = m; }
+  const psi = (lo + hi) / 2;
+  return Math.PI + (first ? psi : 2 * Math.PI - psi);
+}
+
+// ---------- Materials: a body lit on exactly the half facing the lamp ----------
+const NOISE = /* glsl */ `
+  float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float n3(vec3 x) {
+    vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * n3(p); p *= 2.03; a *= 0.5; } return s; }`;
+
+const SURFACE = {
+  // The near side (local −x, which always faces the Earth) has the dark "seas".
+  moon: /* glsl */ `
+    vec3 surface(vec3 n) {
+      float seas = smoothstep(0.5, 0.58, fbm(n * 2.4 + vec3(4.1, 1.7, 0.3)) + 0.12 * (-n.x));
+      float grit = n3(n * 18.0) * 0.08;
+      return mix(uA, uB, seas) * (0.96 - grit);
+    }`,
+  earth: /* glsl */ `
+    vec3 surface(vec3 n) {
+      float land = smoothstep(0.53, 0.56, fbm(n * 1.7 + vec3(2.3, 7.1, 1.9)));
+      float ice = smoothstep(0.88, 0.92, abs(n.y));
+      return mix(mix(uA, uB, land), uC, ice);
+    }`,
+};
+
+function bodyMaterial(kind, colors) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSun: { value: new THREE.Vector3(-1, 0, 0) }, // world direction from the body's centre to the lamp
+      uNight: { value: MODEL_NIGHT },
+      uA: { value: new THREE.Color(colors[0]) }, uB: { value: new THREE.Color(colors[1]) }, uC: { value: new THREE.Color(colors[2] || colors[0]) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vN; varying vec3 vObj;
+      void main() {
+        vObj = normal;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSun, uA, uB, uC; uniform float uNight;
+      varying vec3 vN; varying vec3 vObj;
+      ${NOISE}
+      ${SURFACE[kind]}
+      void main() {
+        float ndl = dot(normalize(vN), uSun);
+        vec3 base = surface(normalize(vObj));
+        vec3 day = base * (0.8 + 0.2 * sqrt(max(ndl, 0.0)));
+        vec3 night = base * uNight * vec3(0.82, 0.88, 1.12);
+        // The boundary (the terminator) sits exactly where ndl = 0, softened by about 2°.
+        gl_FragColor = vec4(mix(night, day, smoothstep(-0.035, 0.035, ndl)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// One set of materials for the lesson; the meshes are rebuilt, the materials are not.
+const moonMat = bodyMaterial('moon', [COLOR.moon, COLOR.maria]);
+const earthMat = bodyMaterial('earth', [COLOR.ocean, COLOR.land, COLOR.ice]);
+const SPHERE = new THREE.SphereGeometry(1, 96, 64);
+
+// Point the body's lit half at the lamp, from where both really are right now.
+const _lamp = new THREE.Vector3(), _body = new THREE.Vector3();
+let bulbMesh = null;
+function aimLight(body, material) {
+  if (!bulbMesh) return;
+  bulbMesh.getWorldPosition(_lamp);
+  body.getWorldPosition(_body);
+  material.uniforms.uSun.value.copy(_lamp).sub(_body).normalize();
+}
+function sphereBody(r, material, name) {
+  const m = new THREE.Mesh(SPHERE, material);
+  m.scale.setScalar(r);
+  m.name = name;
+  m.onBeforeRender = () => aimLight(m, material);
+  return m;
+}
+
+// ---------- Parts ----------
+function glowSprite(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255, 214, 110, 0.75)');
+  grad.addColorStop(0.45, 'rgba(255, 200, 90, 0.28)');
+  grad.addColorStop(1, 'rgba(255, 190, 80, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  s.scale.setScalar(size);
+  s.layers.set(1); // glows are not outlined
+  return s;
+}
+
+function lamp() {
+  const bulb = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color: COLOR.bulb }));
+  bulb.scale.setScalar(BULB_R);
+  bulb.position.y = H;
+  bulb.name = 'bulb';
+  bulbMesh = bulb;
+  const glow = glowSprite(BULB_R * 6.5);
+  glow.position.y = H;
+  const socketY = H - BULB_R - 4;
+  return group(
+    rcyl(12, 3, mat(COLOR.metal, 0.5, 0.25)),
+    cyl(1.2, socketY - 3 + 0.5, mat(COLOR.steel, 0.35, 0.6), 0, 3, 0),
+    rcyl(3.6, 5.5, mat(COLOR.socket, 0.45, 0.2), 0, socketY, 0, { edge: 1 }),
+    bulb, glow,
+    anchor('top', 0, H + BULB_R, 0),
+  );
+}
+
+function sightLine() {
+  const n = 9;
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 16, 12), new THREE.MeshBasicMaterial({ color: accent() }), n);
+  dots.name = 'sight';
+  dots.layers.set(1);
+  dots.frustumCulled = false;
+  return dots;
+}
+
+function earthStand() {
+  const arm = group(
+    capsule(0.9, ORBIT_R + 1.8, mat(COLOR.steel, 0.35, 0.6)),
+    cyl(0.6, H - MOON_R - ARM_Y + 0.6, mat(COLOR.steel, 0.35, 0.6), ORBIT_R, ARM_Y, 0),
+    sphereBody(MOON_R, moonMat, 'moon'),
+    anchor('moonTop', ORBIT_R, H + MOON_R + 1.5, 0),
+  );
+  arm.children[0].position.set(ORBIT_R / 2, ARM_Y, 0);
+  arm.children[2].position.set(ORBIT_R, H, 0);
+  arm.name = 'arm';
+  const earth = sphereBody(EARTH_R, earthMat, 'earth');
+  earth.position.y = H;
+  return group(
+    rcyl(11, 3, mat(COLOR.woodDark, 0.75)),
+    cyl(1.1, H - EARTH_R - 3 + 0.5, mat(COLOR.steel, 0.35, 0.6), 0, 3, 0),
+    rcyl(2.8, 3, mat(COLOR.metal, 0.45, 0.3), 0, ARM_Y - 1.5, 0, { edge: 0.8 }),
+    earth, arm, sightLine(),
+    anchor('top', 0, H + EARTH_R, 0),
+  );
+}
+
+// The dial on the table under the Moon's path: one tick per day, where the arm
+// points on that day, and the four main phases named.
+function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function accent() { return token('--accent') || '#1aa3a1'; }
+function drawDial(ctx, w, h) {
+  const cx = w / 2, cy = h / 2;
+  const at = (theta, r) => [cx + r * Math.cos(theta), cy - r * Math.sin(theta)]; // table (x, z) → canvas
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = token('--line') || '#cfc2ad';
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([1.6, 1.4]);
+  ctx.beginPath(); ctx.arc(cx, cy, ORBIT_R, 0, 2 * Math.PI); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = token('--muted') || '#7a7469';
+  for (let d = 0; d < P; d++) {
+    const t = thetaFor(d);
+    const [x1, y1] = at(t, ORBIT_R + 2), [x2, y2] = at(t, ORBIT_R + 4);
+    ctx.lineWidth = 0.35;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+  const ink = token('--ink') || '#18213d';
+  ctx.fillStyle = ctx.strokeStyle = ink;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const i of [0, 2, 4, 6]) {
+    const t = thetaFor(PHASES[i].at);
+    const [x1, y1] = at(t, ORBIT_R + 1.6), [x2, y2] = at(t, ORBIT_R + 5.4);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const [tx, ty] = at(t, ORBIT_R + 11.5);
+    ctx.font = '700 3.1px "Barlow Semi Condensed", "Barlow", sans-serif';
+    ctx.fillText(PHASES[i].name.toUpperCase(), tx, ty - 1.9);
+    ctx.font = '600 2.6px "JetBrains Mono", monospace';
+    ctx.fillStyle = token('--muted') || '#7a7469';
+    ctx.fillText(`day ${+PHASES[i].at.toFixed(1)}`, tx, ty + 1.9);
+    ctx.fillStyle = ink;
+  }
+}
+let dialMesh = null;
+function dial() {
+  dialMesh = decal(2 * DIAL_R, 2 * DIAL_R, drawDial);
+  document.fonts?.ready.then(() => dialMesh?.userData.redraw());
+  return group(dialMesh, anchor('path', ORBIT_R * Math.cos(-0.5), 0, -ORBIT_R * Math.sin(-0.5)));
+}
+
+// ---------- Live state that the picture follows ----------
+let shownDay = null, glide = null, stageRef = null, eye = null, eyeText = null;
+
+function place(stage, day) {
+  shownDay = day > P ? day - P : day < 0 ? day + P : day;
+  const earthPart = stage.part('earth');
+  if (!earthPart) return;
+  const theta = thetaFor(shownDay);
+  earthPart.getObjectByName('arm').rotation.y = theta; // the arm's +x now points at the Moon
+  // Dotted line of sight, from the Earth's surface to the Moon's.
+  const dots = earthPart.getObjectByName('sight');
+  const u = new THREE.Vector3(Math.cos(theta), 0, -Math.sin(theta));
+  const a = EARTH_R + 1.4, b = ORBIT_R - MOON_R - 1.4;
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < dots.count; i++) {
+    const r = a + ((b - a) * i) / (dots.count - 1);
+    dots.setMatrixAt(i, m.makeTranslation(u.x * r, H, u.z * r));
+  }
+  dots.instanceMatrix.needsUpdate = true;
+  eyeText?.();
+  stage.invalidate();
+}
+
+const fmtDay = (d) => (Math.round(d * 10) / 10).toFixed(1);
+const pct = (k) => `${Math.round(k * 100)}%`;
+
+// The "Seen from Earth" window: the same Moon, the same material, a camera at
+// the Earth's centre looking at the Moon with north up (as seen from the
+// northern half of the Earth). Orthographic, because the real Moon is so far
+// away that you see a full half of it.
+function mountEye(stage, stageEl) {
+  const fig = document.createElement('figure');
+  fig.className = 'eye';
+  fig.innerHTML = `<figcaption>Seen from Earth</figcaption><div class="eye__sky"><canvas></canvas></div><b class="eye__name"></b><span class="eye__lit"></span>`;
+  const note = document.createElement('p');
+  note.className = 'scale-note';
+  note.innerHTML = '<b>Not to scale.</b><span> The real Sun is far bigger and much further away.</span>';
+  stageEl.append(fig, note);
+  const canvas = fig.querySelector('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  const moon = new THREE.Mesh(SPHERE, moonMat);
+  moon.matrixAutoUpdate = false;
+  scene.add(moon);
+  const half = MOON_R / 0.78;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 400);
+  const from = new THREE.Vector3(), to = new THREE.Vector3();
+  let last = '';
+  const size = () => {
+    const w = canvas.clientWidth || 150;
+    renderer.setPixelRatio(Math.min(2, Math.max(1.5, devicePixelRatio)));
+    renderer.setSize(w, w, false);
+  };
+  size();
+  const ro = new ResizeObserver(() => { size(); draw(); });
+  ro.observe(canvas);
+
+  function draw() {
+    const part = stage.part('earth');
+    const src = part?.getObjectByName('moon'), earth = part?.getObjectByName('earth');
+    if (!src || !earth || !bulbMesh) return;
+    earth.getWorldPosition(from);
+    src.getWorldPosition(to);
+    moon.matrix.copy(src.matrixWorld);
+    moon.matrixWorld.copy(src.matrixWorld);
+    cam.position.copy(from);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(to);
+    aimLight(src, moonMat);
+    moonMat.uniforms.uNight.value = EYE_NIGHT;
+    renderer.render(scene, cam);
+    moonMat.uniforms.uNight.value = MODEL_NIGHT;
+    // The Moon's label sits above the Moon, or below it when the Moon is in
+    // front of the Earth on screen, so it never covers either ball.
+    const ms = to.clone().project(stage.camera), es = from.clone().project(stage.camera);
+    const host = stageEl.querySelector('.stage__host');
+    const px = (v) => [(v.x * 0.5 + 0.5) * host.clientWidth, (-v.y * 0.5 + 0.5) * host.clientHeight];
+    const [mx, my] = px(ms), [ex, ey] = px(es);
+    const zoom = stage.view.zoom, rMoon = MOON_R * zoom;
+    const below = my > ey && Math.abs(mx - ex) < EARTH_R * zoom + 80;
+    stage.moveCallout(3, { anchor: 'earth.moon', dy: below ? rMoon + 14 : -(rMoon + 14) });
+    writeText();
+  }
+  // Name and numbers for the day the picture shows (it may still be gliding).
+  // Written in the same step that moves the Moon, so text and picture never differ.
+  function writeText() {
+    const d = shownDay ?? 0;
+    const text = `${PHASES[phaseIndex(d)].name}|${pct(litShare(d))} lit · day ${fmtDay(d)}`;
+    if (text === last) return;
+    last = text;
+    const [name, lit] = text.split('|');
+    fig.querySelector('.eye__name').textContent = name;
+    fig.querySelector('.eye__lit').textContent = lit;
+    stage.setCalloutText(3, `Moon · ${pct(litShare(d))} lit`);
+  }
+  eyeText = writeText;
+  const off = stage.onRender(draw);
+  return () => { off(); ro.disconnect(); renderer.dispose(); fig.remove(); note.remove(); eyeText = null; };
+}
+
+// A small drawing of the phase for the table: the right half is lit while it
+// grows (as seen from the northern half of the Earth).
+function phaseIcon(d, r = 11) {
+  const k = litShare(d), waxing = wrap(d) <= P / 2;
+  const rx = Math.abs(1 - 2 * k) * r;
+  const lit = k < 0.005 ? '' : k > 0.995
+    ? `<circle r="${r}" class="lit"/>`
+    : `<path class="lit" d="M0 ${-r}A${r} ${r} 0 0 1 0 ${r}A${rx.toFixed(2)} ${r} 0 0 ${k < 0.5 ? 0 : 1} 0 ${-r}Z"${waxing ? '' : ' transform="scale(-1 1)"'}/>`;
+  return `<svg viewBox="${-r - 1} ${-r - 1} ${2 * r + 2} ${2 * r + 2}" aria-hidden="true"><circle r="${r}" class="dark"/>${lit}<circle r="${r}" class="rim"/></svg>`;
+}
+
+// ---------- The lesson ----------
+const __default = {
+  id: 'phases',
+  title: 'Phases of the Moon',
+  cardTitle: 'Phases of the Moon',
+  view: { az: 14 * (Math.PI / 180), el: 44 * (Math.PI / 180), fit: [0.5, 0.5] },
+
+  params: [
+    {
+      key: 'day', label: 'Day of the Moon’s cycle', type: 'range', value: 4.5, min: 0, max: P, step: 0.1,
+      format: (v) => `day ${fmtDay(v)}`,
+      ticks: [[0, 'New'], [Q, 'First qtr'], [2 * Q, 'Full'], [3 * Q, 'Last qtr'], [P, 'New']],
+    },
+  ],
+  play: { param: 'day', duration: 15000, label: 'Play a month' },
+
+  solve(v) {
+    const day = v.day;
+    const i = phaseIndex(day);
+    return {
+      day, phase: PHASES[i].name, index: i, lit: litShare(day), waxing: wrap(day) < P / 2,
+      angle: (360 * wrap(day)) / P, theta: thetaFor(day),
+    };
+  },
+
+  parts: () => [
+    { id: 'dial', build: dial, at: [0, 0.06, 0] },
+    { id: 'lamp', build: lamp, at: [LAMP_X, 0, 0] },
+    { id: 'earth', build: earthStand, at: [0, 0, 0] },
+  ],
+
+  mount(stage, stageEl) {
+    stageRef = stage;
+    shownDay = null;
+    eye = mountEye(stage, stageEl);
+    return () => { glide?.cancel(); eye?.(); eye = null; };
+  },
+
+  // The Moon glides to a far-off day (a click on the track or on a phase) and
+  // follows small changes (dragging, playing) directly.
+  apply(stage, v) {
+    const target = v.day;
+    glide?.cancel();
+    glide = null;
+    if (shownDay == null || gap(shownDay, target) < 0.6) return place(stage, target);
+    const from = shownDay;
+    let delta = wrap(target) - wrap(from);
+    if (delta > P / 2) delta -= P;
+    if (delta < -P / 2) delta += P;
+    glide = stage.tween({ dur: 650 + 25 * Math.abs(delta), update: (e) => place(stage, from + delta * e), done: () => { glide = null; place(stage, target); } });
+  },
+
+  theme(stage) {
+    dialMesh?.userData.redraw();
+    stage.part('earth')?.getObjectByName('sight')?.material.color.set(accent());
+    stage.invalidate();
+  },
+
+  callouts: (v, s) => [
+    { anchor: 'lamp.top', title: 'Sun', body: 'A lamp stands in for it. It lights the half of each ball that faces it.', dx: 170, dy: -100 },
+    { anchor: 'earth.top', title: 'Earth', body: 'You are here. Day on the lamp’s side, night on the far side.', dx: 190, dy: -215 },
+    { anchor: 'dial.path', title: 'The Moon’s path', body: `Once round the Earth in about ${P} days.`, dx: 160, dy: 105 },
+    { anchor: 'earth.moon', pill: true, title: `Moon · ${pct(s.lit)} lit`, dx: 0, dy: -(MOON_R * (stageRef?.view.zoom || 4) + 14) },
+  ],
+
+  tabs: [
+    {
+      title: 'Overview',
+      html: (v, s) => `
+        <h2>Always half lit</h2>
+        <p class="lede">The Sun always lights half of the Moon. As the Moon goes round the Earth, you see different amounts of that lit half.</p>
+        <div class="sums">
+          <div class="eq">Lit by the Sun: <b>half</b>, every day</div>
+          <div class="eq">Lit and facing you: <b>${pct(s.lit)}</b> of the disc</div>
+          <p class="note">${s.index === 0 ? 'The lit half faces away from you, towards the lamp.' : s.index === 4 ? 'The whole lit half faces you: full moon.' : s.waxing ? `<b>Waxing</b>: the lit part you see grows each night until full moon on day ${+(2 * Q).toFixed(1)}.` : `<b>Waning</b>: the lit part you see shrinks each night until new moon on day ${P}.`}</p>
+        </div>
+        <ul class="features">
+          <li><i>☀</i><span>The lamp is the Sun. Watch the Moon: its lit half always faces the lamp.</span></li>
+          <li><i>⇆</i><span>Slide the <b>day</b>, or press <b>Play</b> to watch a whole month in 15 seconds.</span></li>
+          <li><i>⟳</i><span>Drag the model to turn it. Press <b>T</b> to look down from above.</span></li>
+        </ul>
+        <p class="small"><b>Not to scale.</b> If the Earth were this ball, the Moon would be ${atModel.moonCm.toFixed(1)} cm across and ${atModel.moonM.toFixed(0)} m away, and the Sun would be ${atModel.sunM.toFixed(0)} m across and ${atModel.sunKm.toFixed(1)} km away.</p>`,
+    },
+    {
+      title: 'Phases',
+      html: (v, s) => `
+        <h2>Eight names</h2>
+        <ol class="phase-list">${PHASES.map((p, i) => {
+          const r = RANGES[i];
+          const days = `${fmtDay(r.from)}–${fmtDay(r.to)}`;
+          const lit = i % 2 ? `${pct(r.litLo)}–${pct(r.litHi)}` : pct(litShare(p.at));
+          return `<li><button data-set="day:${r.mid}"${i === s.index ? ' aria-current="true"' : ''}>${phaseIcon(r.mid)}<span class="pl__name">${p.name}<small>${p.about}</small></span><span class="pl__num">${lit}<small>day ${days}</small></span></button></li>`;
+        }).join('')}</ol>
+        <p class="small"><b>Waxing</b> means growing, <b>waning</b> shrinking, <b>gibbous</b> more than half. A quarter moon is half lit: the Moon is a quarter of the way round. Seen from the southern half of the Earth, every shape is flipped left to right.</p>`,
+    },
+    {
+      title: 'Maths',
+      html: (v, s) => `
+        <h2>How much is lit</h2>
+        <p>Measure how far through the month the Moon is as an angle: a whole month is 360°.</p>
+        <div class="eq">angle = 360° × ${fmtDay(s.day)} ÷ ${P} = <b>${Math.round(s.angle)}°</b></div>
+        <div class="eq">lit = (1 − cos ${Math.round(s.angle)}°) ÷ 2 = <b>${pct(s.lit)}</b></div>
+        <p class="note">At 90° (first quarter) cos is 0, so half the disc is lit. At 180° (full moon) cos is −1, so all of it is.</p>
+        <h3>Not to scale</h3>
+        <p class="small">The model Earth is ${2 * EARTH_R} cm across. At that size the Moon would be a ${atModel.moonCm.toFixed(1)} cm ball ${atModel.moonM.toFixed(0)} m away, and the Sun a ${atModel.sunM.toFixed(0)} m ball ${atModel.sunKm.toFixed(1)} km away. The lamp is much closer, so on the dial the quarters sit a little towards it.</p>
+        <h3>Not the Earth’s shadow</h3>
+        <p class="small">The phases are not the Earth’s shadow. The Moon’s real path is tilted a little, so it nearly always passes above or below the shadow. When it passes through, that is an eclipse. This model keeps the path flat and leaves eclipses out.</p>`,
+    },
+  ],
+};
+
+// For scripted checks: the numbers the picture is built from.
+const MOON_MODEL = { P, Q, NEAR, H, EARTH_R, MOON_R, ORBIT_R, LAMP_X, thetaFor, litShare, phaseIndex, PHASES, RANGES };
+return { MOON_MODEL, default: __default };
+})();
+__m["js/main.js"] = (() => {
+// Shell for "live bench" lessons: 3D stage, tabbed info panel, controls,
+// lesson strip. One scene per lesson; the learner changes values, not steps.
+//
+// Optional lesson hooks beyond params / solve / parts / apply (stage-3d.md §5):
+//   - a param with `rebuild: true` re-runs parts() and callouts() when it changes
+//     (for controls that add, remove or swap parts);
+//   - `action: { label(values, solved), run(stage, values, solved) }` draws one
+//     primary button under the controls (Lift, Run, Drop), also on the L key;
+//   - `sums(values, solved)` is shown live on the Overview tab;
+//   - `readout` may return one [index, title, body?] or a list of them;
+//   - `components(values, solved)` receives the solved numbers too.
+// Added for the Moon-phases lesson:
+//   - `tabs: [{ title, html(values, solved) }]` replaces Overview / Parts / Maths;
+//   - `play: { param, duration }` turns the action button into Play / Pause, which
+//     sweeps that range control once round its whole range (P or Space);
+//   - `mount(stage, stageEl)` builds extra views on the stage once, and
+//     `theme(stage)` repaints anything that does not follow CSS on its own;
+//   - any element with data-set="key:value" in the panel sets a control.
+// window.bench exposes the state for scripted checks.
+
+const { createStage3D } = __m["js/engine/stage3d.js"];
+const { switchTheme, paintToggle, paintFavicon } = __m["js/theme.js"];
+
+const STORAGE = document.documentElement.dataset.storage || 'bench'; // prefix for everything saved in the browser
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(`${STORAGE}:${key}`)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`${STORAGE}:${key}`, JSON.stringify(value)); } catch { /* private mode */ } },
+};
+
+const SITE = { name: 'Moon phases', tagline: 'Turn it · Slide the days · Watch the Moon' };
+const LESSONS = [
+  { id: 'phases', title: 'Phases of the Moon', load: () => Promise.resolve(__m["js/lessons/moon.js"]) },
+];
+const DEFAULT_TABS = ['Overview', 'Parts', 'Maths'];
+const single = LESSONS.length === 1; // one lesson: no strip and no progress counter
+const DEG = Math.PI / 180;
+
+const app = document.getElementById('app');
+app.classList.toggle('is-single', single);
+app.innerHTML = `
+  <header class="head">
+    <div class="brand"><b>${SITE.name}</b><span>${SITE.tagline}</span></div>
+    ${single ? '' : `<div class="status" role="status"><span data-done>0</span> / ${LESSONS.length} lessons</div>`}
+    <button class="theme-btn" data-theme-toggle></button>
+  </header>
+  <section class="stage" aria-label="3D model">
+    <div class="stage__host"></div>
+    <div class="viewbar" role="toolbar" aria-label="View">
+      <button data-view="left" aria-label="Turn left" title="Turn left (Q)">↺</button><button data-view="right" aria-label="Turn right" title="Turn right (E)">↻</button>
+      <button data-view="top" aria-label="View from above" title="View from above (T)">⤓</button>
+      <button data-view="out" aria-label="Zoom out" title="Zoom out">−</button><button data-view="in" aria-label="Zoom in" title="Zoom in">＋</button>
+      <button data-view="home" aria-label="Reset view" title="Reset view (H)">⌂</button>
+    </div>
+    <p class="hint">Drag to turn · Right-drag to slide · Scroll to zoom</p>
+  </section>
+  <aside class="panel" aria-label="Lesson">
+    <div class="tabs" role="tablist"></div>
+    <div class="panel__body" aria-live="polite"></div>
+    <div class="controls"><h3>Try it</h3><div data-controls></div><button class="primary" data-action title="Shortcut: P or Space" hidden></button></div>
+  </aside>
+  ${single ? '' : `<nav class="strip" aria-label="Lessons">${LESSONS.map((l) => `<a href="#${l.id}" data-lesson="${l.id}">${l.title}</a>`).join('')}</nav>`}`;
+
+const $ = (s) => app.querySelector(s);
+
+// The model's ink line and shadow come from CSS tokens, so they follow the theme.
+function look() {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name) => css.getPropertyValue(name).trim();
+  return { ink: token('--ink3d'), shadow: token('--shadow3d'), shadowOpacity: +token('--shadow3d-strength') };
+}
+const stage = createStage3D($('.stage__host'), { ...look(), shadowFrom: [-40, 150, 24] });
+paintToggle($('[data-theme-toggle]'));
+paintFavicon();
+let lesson, values, solved, tab = 0, playing = null, mounted = null, first = true;
+
+const tabs = () => lesson.tabs || DEFAULT_TABS.map((title, i) => ({ title, html: [
+  () => `<h2>${lesson.heading}</h2><p class="lede">${lesson.lede}</p>${lesson.sums ? `<div class="sums">${lesson.sums(values, solved)}</div>` : ''}<ul class="features">${lesson.features.map(([ic, t]) => `<li><i>${ic}</i><span>${t}</span></li>`).join('')}</ul>`,
+  () => `<h2>Parts</h2><dl class="parts">${lesson.components(values, solved).map(([n, d]) => `<div><dt>${n}</dt><dd>${d}</dd></div>`).join('')}</dl>`,
+  () => `<h2>The maths</h2>${lesson.maths(values, solved)}`,
+][i] }));
+
+function renderTabBar() {
+  $('.tabs').innerHTML = tabs().map((t, i) => `<button role="tab" data-tab="${i}" aria-selected="${i === tab}">${t.title}</button>`).join('');
+}
+
+/** fade: a short cross-fade for a tab or lesson change; live number updates swap in place. */
+function renderTab(fade = true) {
+  const body = $('.panel__body');
+  const html = () => tabs()[tab].html(values, solved);
+  if (!fade) { body.innerHTML = html(); return; }
+  body.classList.add('is-out'); // short fade so content swaps do not flash
+  setTimeout(() => { body.innerHTML = html(); body.classList.remove('is-out'); }, 120);
+}
+
+const fmt = (p, v) => `${p.format ? p.format(v) : v} ${p.unit || ''}`.trim();
+
+function renderControls() {
+  $('[data-controls]').innerHTML = lesson.params.map((p) => p.type === 'choice'
+    ? `<div class="control"><label>${p.label}</label><div class="seg" role="group" aria-label="${p.label}">${p.options.map((o) => `<button data-param="${p.key}" data-value="${o}" aria-pressed="${values[p.key] === o}">${o}${p.unit ? ` ${p.unit}` : ''}</button>`).join('')}</div></div>`
+    : `<div class="control"><label for="p-${p.key}">${p.label}<output>${fmt(p, values[p.key])}</output></label><input id="p-${p.key}" type="range" data-param="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${values[p.key]}">${p.ticks ? `<div class="ticks" aria-hidden="true">${p.ticks.map(([v, t]) => `<span style="left:${((v - p.min) / (p.max - p.min)) * 100}%">${t}</span>`).join('')}</div>` : ''}</div>`).join('');
+  renderAction();
+}
+
+/** Move one control to a new value without rebuilding the controls (keeps focus and drag). */
+function syncControl(key) {
+  const p = lesson.params.find((x) => x.key === key);
+  if (p.type === 'choice') return renderControls();
+  const input = $(`#p-${key}`);
+  input.value = values[key];
+  input.previousElementSibling.querySelector('output').textContent = fmt(p, values[key]);
+}
+
+function renderAction() {
+  const btn = $('[data-action]');
+  const has = lesson.play || lesson.action;
+  btn.hidden = !has;
+  if (lesson.play) {
+    btn.innerHTML = playing ? '<span aria-hidden="true">❚❚</span> Pause' : `<span aria-hidden="true">▶</span> ${lesson.play.label || 'Play'}`;
+    btn.setAttribute('aria-pressed', !!playing);
+  } else if (lesson.action) btn.textContent = lesson.action.label(values, solved);
+}
+
+/** One place where state turns into scene, readouts and text. */
+function update({ structural = false, rebuild = false } = {}) {
+  solved = lesson.solve(values);
+  if (structural || rebuild) stage.setParts(lesson.parts(values));
+  lesson.apply(stage, values, solved);
+  if (structural || rebuild) stage.setCallouts(lesson.callouts(values, solved));
+  else if (lesson.readout) {
+    const r = lesson.readout(values, solved);
+    for (const item of Array.isArray(r[0]) ? r : [r]) stage.setCalloutText(...item);
+  }
+  renderTab(structural);
+  renderAction();
+  if (!structural) markDone(lesson.id); // a lesson counts once the learner has changed something
+}
+
+function markDone(id) {
+  const done = store.get('done', []);
+  if (id && !done.includes(id)) { done.push(id); store.set('done', done); }
+  const el = $('[data-done]');
+  if (el) el.textContent = done.length;
+}
+markDone();
+
+function setParam(key, value) {
+  if (values[key] === value) return;
+  values[key] = value;
+  syncControl(key);
+  update({ rebuild: !!lesson.params.find((x) => x.key === key)?.rebuild });
+}
+
+// ---------- Play: sweep one control once round its range ----------
+function stopPlay() {
+  if (!playing) return;
+  cancelAnimationFrame(playing.raf);
+  playing = null;
+  renderAction();
+}
+
+function startPlay() {
+  const { param, duration = 15000 } = lesson.play;
+  const p = lesson.params.find((x) => x.key === param);
+  const span = p.max - p.min;
+  // From the end, start again at the beginning; otherwise go once round from here.
+  const start = values[param] >= p.max - 1e-6 ? p.min : values[param];
+  const t0 = performance.now();
+  playing = { raf: 0 };
+  const tick = (now) => {
+    if (!playing) return;
+    const k = Math.min(1, (now - t0) / duration);
+    let v = start + span * k;
+    if (v > p.max + 1e-9) v -= span; // wrap round to the start of the range
+    if (k >= 1) v = start === p.min ? p.max : start;
+    setParam(param, Math.round(v * 1000) / 1000);
+    if (k < 1) playing.raf = requestAnimationFrame(tick); else stopPlay();
+  };
+  playing.raf = requestAnimationFrame(tick);
+  renderAction();
+}
+
+function runAction() {
+  if (!lesson) return;
+  if (lesson.play) { playing ? stopPlay() : startPlay(); markDone(lesson.id); return; }
+  if (!lesson.action) return;
+  lesson.action.run(stage, values, solved);
+  renderAction();
+  markDone(lesson.id);
+}
+
+async function open(id) {
+  const entry = LESSONS.find((l) => l.id === id) || LESSONS[0];
+  stopPlay();
+  mounted?.();
+  lesson = (await entry.load()).default;
+  values = Object.fromEntries(lesson.params.map((p) => [p.key, p.value]));
+  tab = 0;
+  document.title = single ? SITE.name : `${lesson.title} · ${SITE.name}`;
+  app.querySelectorAll('[data-lesson]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.lesson === lesson.id));
+  mounted = lesson.mount?.(stage, $('.stage')) || null;
+  renderTabBar();
+  renderControls();
+  update({ structural: true });
+  // First open: start at the lesson's own angle, so the callouts are not hidden
+  // and re-shown by a turn the learner did not ask for.
+  if (first && lesson.view) { if (lesson.view.az != null) stage.view.az = lesson.view.az; if (lesson.view.el != null) stage.view.el = lesson.view.el; }
+  first = false;
+  stage.home(lesson.view);
+}
+
+const views = {
+  left: () => stage.turn(-1), right: () => stage.turn(1),
+  top: () => stage.flyTo({ el: 88 * DEG }, 900),
+  in: () => stage.zoomBy(1.3), out: () => stage.zoomBy(1 / 1.3),
+  home: () => stage.home(lesson.view),
+};
+
+app.addEventListener('click', (e) => {
+  const themeBtn = e.target.closest('[data-theme-toggle]');
+  if (themeBtn) return store.set('theme', switchTheme(themeBtn, { onApply: () => { stage.setLook(look()); lesson?.theme?.(stage); } }));
+  const t = e.target.closest('[data-tab]');
+  if (t) { tab = +t.dataset.tab; app.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b === t)); return renderTab(); }
+  const p = e.target.closest('button[data-param]');
+  if (p) return setParam(p.dataset.param, +p.dataset.value);
+  const s = e.target.closest('[data-set]');
+  if (s) { stopPlay(); const [k, v] = s.dataset.set.split(':'); return setParam(k, +v); }
+  if (e.target.closest('[data-action]')) return runAction();
+  const v = e.target.closest('[data-view]')?.dataset.view;
+  if (v) views[v]();
+});
+app.addEventListener('input', (e) => {
+  const p = e.target.closest('input[data-param]');
+  if (!p) return;
+  stopPlay(); // the learner has taken over
+  values[p.dataset.param] = +p.value;
+  syncControl(p.dataset.param);
+  update({ rebuild: !!lesson.params.find((x) => x.key === p.dataset.param)?.rebuild });
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if ((k === ' ' || k === 'p') && !e.target.closest('button, a, textarea')) { e.preventDefault(); return runAction(); }
+  if (e.target.closest('input, textarea')) return;
+  if (k === 'q') stage.turn(-1);
+  if (k === 'e') stage.turn(1);
+  if (k === 't') views.top();
+  if (k === 'h') views.home();
+  if (k === 'l') runAction();
+});
+addEventListener('hashchange', () => open(location.hash.slice(1)));
+open(location.hash.slice(1));
+
+// For scripted checks in the browser console.
+window.bench = {
+  stage,
+  get lesson() { return lesson; },
+  get values() { return { ...values }; },
+  get solved() { return { ...solved }; },
+  get playing() { return !!playing; },
+  set: setParam,
+  act: runAction,
+};
+return {  };
+})();
+</script>
+</body>
+</html>

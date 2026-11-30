@@ -326,6 +326,9 @@ Something I can click through. Put it in ./monday-talk</div>
   <script>
     // origin: 'built' = made by Claude with the skill from the prompt shown; 'starter' = ships with the skill.
     const EXAMPLES = [
+      { group: 'deck', origin: 'built', file: 'where-your-5-goes', title: 'Where Your $5 Goes', kinds: ['Presentation', '12 slides · 6 min'],
+        text: 'For a café’s community evening: beans travel from farm to cup, then fifty 10¢ coins hop onto five trays to show who gets what. Example figures, marked as such.',
+        prompt: 'I’m giving a 6-minute talk at our local café about where the money from a $5 cup of coffee actually goes, from the farmer to the barista. For coffee drinkers, not economists.' },
       { group: 'deck', origin: 'built', file: 'please-try-again', title: 'Please Try Again', kinds: ['Presentation', '9 slides · 5 min'],
         text: 'For a sales team: why the app says “please try again” during big promotions, and the three things engineering will do about it.',
         prompt: 'I have 5 minutes in Thursday’s sales meeting to explain why our app sometimes shows “please try again” during big promotions. Something I can click through.' },
@@ -342,6 +345,12 @@ Something I can click through. Put it in ./monday-talk</div>
         prompt: 'Teach: how an email gets from my outbox to a friend’s inbox, and why some emails end up in spam.\nFor: office staff, no technical background.\nTwo lessons.' },
       { group: 'lesson', origin: 'starter', file: 'primer-lab', title: 'Primer Lab', kinds: ['Two lessons'],
         text: 'Binary search on a row of blocks, and caching as boxes and arrows with requests running between them.' },
+      { group: 'bench', origin: 'built', file: 'bicycle-gears', title: 'Bicycle Gears', kinds: ['Hands-on 3D'],
+        text: 'A bike drivetrain you can turn. Pick a chainring and a cog, press Pedal, and see how far one turn of the pedals takes you and how hard it feels.',
+        prompt: 'Teach: how bicycle gears trade effort for speed.\nControls: front chainring (34, 42, 50 teeth), rear cog (11, 15, 21, 28). A Pedal button.' },
+      { group: 'bench', origin: 'built', file: 'moon-phases', title: 'Phases of the Moon', kinds: ['Hands-on 3D'],
+        text: 'A lamp for the Sun, the Earth, and the Moon going round it. Slide through the month or press Play, and a second window shows the Moon as seen from Earth.',
+        prompt: 'Teach: why the Moon’s shape seems to change over a month.\nFor: children aged 9 to 13.\nControl: the day of the cycle. A Play button for a whole month.' },
       { group: 'bench', origin: 'built', file: 'share-the-load', title: 'Share the Load', kinds: ['Hands-on 3D'],
         text: 'A pulley frame you can turn. Choose 1–4 rope sections and the load, press Lift, and watch the effort and the rope length change.',
         prompt: 'Teach: how a pulley system reduces the effort needed to lift a load.\nControls: rope sections (1–4), load (6, 12, 18 kg). A Lift button.' },

@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="en" data-storage="bike-gears">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Bicycle Gears</title>
+  <meta name="description" content="A hands-on 3D bicycle drivetrain: pick a chainring and a cog, pedal once, and see how gears trade effort for distance." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='%2318213d'/%3E%3C/svg%3E" />
+  <script>
+    // Settle the theme before first paint: the learner's choice, else the system's.
+    (function () {
+      var t;
+      try { t = JSON.parse(localStorage.getItem(document.documentElement.dataset.storage + ':theme')); } catch (e) {}
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
+  <!-- For production, self-host the fonts and bundle three.js with Vite. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+/* "Bench" shell for 3D lessons. Tokens at the top; change them to reskin. */
+
+:root {
+  --bg: #f4ecdc;
+  --card: #f9f3e7;
+  --line: #cfc2ad;
+  --line-soft: #e2d8c8;
+  --ink: #18213d;      /* headings, strokes */
+  --text: #4f535b;     /* body */
+  --muted: #7a7469;
+  --accent: #e0661d;   /* focus, selection, progress: the only action colour */
+  --accent-ink: #b24e10;
+  --grid: #e4d8c3;
+  --glow: #fbf6ec;     /* lighter centre of the stage backdrop */
+  --glass: #faf4e9f2;  /* callout cards over the model */
+  --well: #f8f0e3;     /* inset boxes such as equations */
+  --on-ink: #fdf9f1;   /* text on an ink-filled pill or button */
+  --on-accent: #ffffff; /* text on the accent-filled action button */
+  /* Read by main.js and handed to the 3D stage, so the model follows the theme. */
+  --ink3d: #141a2c;
+  --shadow3d: #7a5532;
+  --shadow3d-strength: 0.3;
+  --sans: "Barlow", system-ui, sans-serif;
+  --cond: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: light;
+}
+
+/* Dark: the floor and chrome go dark and the model keeps its colours. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11141b;
+  --card: #181c25;
+  --line: #333a49;
+  --line-soft: #252b37;
+  --ink: #eef0f5;
+  --text: #b8bfcc;
+  --muted: #8690a2;
+  --accent: #f08a45;
+  --accent-ink: #f5a066;
+  --grid: #1d232e;
+  --glow: #1a1f29;
+  --glass: #1c212cf2;
+  --well: #141821;
+  --on-ink: #11141b;
+  --on-accent: #241104;
+  --ink3d: #0b0e15;
+  --shadow3d: #000000;
+  --shadow3d-strength: 0.42;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 16px/1.4 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2, h3, .brand b, .tabs button, .strip a, .control label, .callout h3 { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); }
+
+.bench {
+  display: grid; height: 100vh; gap: 14px; padding: 16px;
+  grid-template: "head head" auto "stage panel" minmax(0, 1fr) "strip panel" auto / minmax(0, 1fr) clamp(320px, 28vw, 440px);
+}
+.head { grid-area: head; display: flex; align-items: center; gap: 10px; }
+.head .brand { margin-right: auto; }
+.theme-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.theme-btn:hover { border-color: var(--muted); }
+.theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s var(--ease-pop); }
+.theme-btn:hover svg { transform: rotate(-18deg); }
+
+/* ---------- Theme change ----------
+   js/theme.js opens the new theme as a circle growing out of the toggle. The
+   browser's default cross-fade is switched off so only that reveal plays.
+   Without the View Transitions API, colours ease across instead (.is-theming). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-theming, .is-theming *, .is-theming *::before, .is-theming *::after {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease, stroke 0.45s ease, box-shadow 0.45s ease !important;
+}
+.brand b { display: block; font-size: 32px; font-weight: 700; letter-spacing: 0.13em; line-height: 1; }
+.brand span { font: 600 13px var(--cond); letter-spacing: 0.17em; text-transform: uppercase; color: var(--muted); }
+.status { font: 600 15px var(--mono); padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); }
+
+/* ---------- Stage ---------- */
+.stage {
+  grid-area: stage; position: relative; overflow: hidden; border: 1.5px solid var(--line); border-radius: 16px;
+  /* graph paper under the transparent canvas */
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse at 50% 40%, var(--glow), var(--bg));
+}
+.stage__host, .stage__host canvas, .leaders, .callouts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage__host canvas { touch-action: none; cursor: grab; }
+.leaders, .callouts { pointer-events: none; }
+.leaders path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.leaders circle { fill: var(--card); stroke: var(--accent); stroke-width: 2.5; }
+.callout, .readout { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.45s, scale 0.55s var(--ease); scale: 0.97; }
+.callout.is-in, .readout.is-in { opacity: 1; scale: 1; }
+.leaders { transition: opacity 0.3s; }
+.is-away .callout { opacity: 0; transition-delay: 0s !important; }
+.is-away .leaders { opacity: 0; }
+.callout { width: 200px; padding: 10px 12px; background: var(--glass); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 10px 22px -16px #3c2d1499; }
+.callout h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+.callout p { margin: 0; font-size: 14px; line-height: 18px; }
+.readout { padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 13px var(--mono); white-space: nowrap; }
+.viewbar { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; gap: 2px; padding: 3px; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; }
+.viewbar button { width: 34px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--ink); }
+.viewbar button:hover { background: var(--line-soft); }
+.hint { position: absolute; left: 50%; bottom: 54px; translate: -50% 0; margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 12px var(--cond); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* ---------- Panel ---------- */
+.panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; }
+.tabs { display: flex; gap: 26px; padding: 14px 18px 0; border-bottom: 1.5px solid var(--line-soft); }
+.tabs button { padding: 0 0 10px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.panel__body { flex: 1; overflow-y: auto; padding: 16px 18px; transition: opacity 0.12s, translate 0.12s; }
+.panel__body.is-out { opacity: 0; translate: 0 6px; }
+.panel__body h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
+.lede { font-size: 17px; line-height: 23px; }
+.features { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.features li { display: flex; align-items: center; gap: 12px; }
+.features i { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; font-style: normal; color: var(--ink); }
+.parts { margin: 10px 0 0; }
+.parts div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1.5px solid var(--line-soft); }
+.parts dt { font-weight: 600; color: var(--ink); }
+.parts dd { margin: 0; font-family: var(--mono); font-size: 14px; }
+.eq { margin: 8px 0; padding: 9px 12px; border: 1.5px solid var(--line-soft); border-radius: 10px; background: var(--well); font: 500 15px var(--mono); color: var(--ink); }
+.eq b { color: var(--accent-ink); }
+.eq small { font: 500 12px var(--sans); color: var(--muted); }
+.note { padding-left: 10px; border-left: 3px solid var(--accent); color: var(--ink); }
+.controls { padding: 14px 18px 16px; border-top: 1.5px solid var(--line-soft); background: color-mix(in oklab, var(--accent) 7%, var(--card)); border-radius: 0 0 14px 14px; }
+.controls h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.control { margin-top: 10px; }
+.control label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.control output { font: 600 13px var(--mono); color: var(--accent-ink); text-transform: none; letter-spacing: 0; }
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; padding: 7px 0; border: 0; border-right: 1.5px solid var(--line); background: var(--card); font: 600 14px var(--mono); }
+.seg button:last-child { border-right: 0; }
+.seg button { transition: background-color 0.2s, color 0.2s; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.primary { width: 100%; height: 40px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--accent-ink); color: var(--on-accent); font: 700 16px var(--cond); letter-spacing: 0.06em; text-transform: uppercase; transition: filter 0.2s, translate 0.15s; }
+.primary:hover { filter: brightness(1.08); }
+.primary:active { translate: 0 1px; }
+.sums { margin: 12px 0 4px; }
+.sums .eq { margin: 6px 0; }
+.sums .note { margin: 10px 0 0; }
+.panel__body h3 { margin: 16px 0 4px; font-size: 16px; font-weight: 700; }
+.small { font-size: 14px; line-height: 19px; color: var(--muted); }
+.gears + .small { margin: 4px 0 0; }
+.features li span b { color: var(--ink); }
+
+/* Two bars that show the trade: distance per pedal turn against effort per stroke. */
+.meters { display: grid; gap: 8px; margin: 12px 0 4px; }
+.meter { display: grid; grid-template-columns: 74px 1fr 64px; column-gap: 10px; align-items: center; }
+.meter span { font: 600 13px var(--cond); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.meter i { height: 10px; border-radius: 999px; background: var(--line-soft); position: relative; overflow: hidden; }
+.meter i::after { content: ""; position: absolute; inset: 0; width: calc(var(--k) * 100%); border-radius: inherit; background: var(--ink); transition: width 0.5s var(--ease); }
+.meter b { text-align: right; font: 600 15px var(--mono); color: var(--ink); }
+/* The 12-gear table on the Maths tab; the current gear is the one accent cell. */
+.gears { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font: 500 13px var(--mono); color: var(--ink); }
+.gears th { font: 600 12px var(--cond); letter-spacing: 0.04em; color: var(--muted); padding: 4px 2px; text-align: center; }
+.gears td { padding: 3px 2px; text-align: center; border: 1.5px solid var(--line-soft); line-height: 1.12; transition: background-color 0.3s, color 0.3s; }
+.gears td small { display: block; font-size: 11.5px; color: var(--muted); }
+.gears td.is-on { background: var(--accent-ink); color: var(--on-accent); border-color: var(--accent-ink); }
+.gears td.is-on small { color: inherit; opacity: 0.85; }
+
+/* ---------- Lesson strip ---------- */
+.strip { grid-area: strip; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.strip a { flex: 0 0 196px; height: 74px; display: flex; align-items: center; padding: 0 16px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; font-size: 15px; font-weight: 600; text-decoration: none; transition: border-color 0.2s, translate 0.25s var(--ease); }
+.strip a:hover { translate: 0 -2px; }
+.strip a[aria-current] { border: 2px solid var(--accent-ink); }
+
+/* ---------- Compact: stage on top, everything else scrolls ---------- */
+@media (max-width: 899px), (max-aspect-ratio: 19/20) {
+  .bench { height: auto; min-height: 100dvh; grid-template: "head" auto "stage" clamp(280px, 48dvh, 640px) "strip" auto "panel" auto / minmax(0, 1fr); }
+  /* Keep the model in view while the panel scrolls, so actions and controls are seen working. */
+  .stage { position: sticky; top: 8px; z-index: 3; box-shadow: 0 10px 24px -18px #0006; }
+  .callout, .leaders { display: none; } /* cards do not fit; keep only the readout pill (and drop the cards' leader lines with them) */
+  .hint { display: none; }
+}
+/* Phones: the brand and the theme button need the whole header row. */
+@media (max-width: 479px) { .status { display: none; } .brand span { white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+</style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="app" class="bench"></div>
+  <noscript>These lessons need JavaScript and WebGL.</noscript>
+  <script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+const __m = {};
+__m["js/engine/stage3d.js"] = (() => {
+// 3D workbench stage: orthographic camera at a fixed drafting angle, soft
+// lighting, an ink-outline post pass, keyed parts that drop in and out, HTML
+// callouts pinned to 3D anchors, and render-on-demand.
+//
+// The look is "technical illustration", not realism: plain standard materials,
+// no textures, one dark outline on every solid, soft contact shadow on paper.
+
+
+
+
+const EASE = {
+  linear: (t) => t,
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
+  out: (t) => 1 - (1 - t) ** 3,
+  in: (t) => t * t * t,
+  back: (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+};
+
+const MOTION3D = {
+  camera: 1300,
+  partIn: { dur: 720, stagger: 130, from: 46 },
+  partOut: 420,
+  partMove: 800,
+  calloutDelay: 1000,
+};
+
+const DEG = Math.PI / 180;
+const HOME = { az: 36 * DEG, el: 43 * DEG };
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacity = 0.3, zoom = 7 } = {}) {
+  host.innerHTML = `<canvas></canvas><svg class="leaders" aria-hidden="true"></svg><div class="callouts"></div>`;
+  const canvas = host.querySelector('canvas');
+  const leaders = host.querySelector('.leaders');
+  const calloutLayer = host.querySelector('.callouts');
+
+  // ---------- Renderer ----------
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+  renderer.setClearColor(0x000000, 0); // transparent: the page's paper shows through
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so the shadow has no hard rim
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+  const view = { target: new THREE.Vector3(0, 8, 0), az: HOME.az, el: HOME.el, zoom };
+  // The home angle. A lesson may set its own through home({ az, el }); callouts
+  // are laid out for it and hide when the learner turns away from it.
+  const homeAng = { az: HOME.az, el: HOME.el };
+
+  // Layer 0 = solids (outlined, pickable). Layer 1 = floor, glows, markers.
+  camera.layers.enable(1);
+
+  // Soft, even light: a dim sky, one warm key, and a faint studio reflection
+  // so rounded edges pick up a highlight instead of looking flat.
+  scene.add(new THREE.HemisphereLight('#fffaf3', '#c2ae90', 0.5));
+  const key = new THREE.DirectionalLight('#fff6ea', 1.2);
+  key.position.set(-55, 100, 62);
+  scene.add(key);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.4;
+  pmrem.dispose();
+  // A near-black light that exists only to cast one soft shadow on the paper.
+  const caster = new THREE.DirectionalLight('#ffffff', 0.001);
+  caster.position.set(70, 104, -34);
+  caster.castShadow = true;
+  caster.shadow.mapSize.set(2048, 2048);
+  Object.assign(caster.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 20, far: 320 });
+  caster.shadow.radius = 11;
+  caster.shadow.blurSamples = 20;
+  caster.shadow.bias = -0.0004;
+  scene.add(caster, caster.target);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShadowMaterial({ color: shadow, opacity: shadowOpacity, depthWrite: false }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  floor.layers.set(1);
+  scene.add(floor);
+
+  // ---------- Ink outline: colour pass + normal/depth pass + edge shader ----------
+  const rtColor = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+  const rtNormal = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+  rtNormal.depthTexture = new THREE.DepthTexture(4, 4);
+  const normalMat = new THREE.MeshNormalMaterial();
+  const quadScene = new THREE.Scene();
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  // The line is found by comparing each pixel with PAIRS of opposite neighbours
+  // in four directions. Three things make it even instead of patchy:
+  //   - depth is tested by its second difference, which is zero on any flat
+  //     slope, so a tilted plank gets no stray lines along its length;
+  //   - thresholds are smoothsteps, never hard steps, so a line fades in;
+  //   - a fainter ring half as far out again feathers the line's edge.
+  const edgeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tColor: { value: rtColor.texture }, tNormal: { value: rtNormal.texture }, tDepth: { value: rtNormal.depthTexture },
+      texel: { value: new THREE.Vector2() }, ink: { value: new THREE.Color(ink) },
+      thickness: { value: 1.3 }, depthRange: { value: 1 }, depthStep: { value: 0.35 }, creaseStep: { value: 0.22 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tColor, tNormal, tDepth; uniform vec2 texel; uniform vec3 ink;
+      uniform float thickness, depthRange, depthStep, creaseStep; varying vec2 vUv;
+
+      // Orthographic depth is linear, so this is distance along the view axis in scene units.
+      float depthAt(vec2 uv) { return texture2D(tDepth, uv).r * depthRange; }
+
+      float pairEdge(vec2 off, vec4 n0, float d0) {
+        vec4 na = texture2D(tNormal, vUv + off), nb = texture2D(tNormal, vUv - off);
+        float e = max(abs(na.a - n0.a), abs(nb.a - n0.a));               // object against paper
+        if (n0.a > 0.5) {
+          float da = depthAt(vUv + off), db = depthAt(vUv - off);
+          float bend = abs(da + db - 2.0 * d0);                          // zero on a flat slope
+          float jump = max(na.a > 0.5 ? abs(da - d0) : 0.0, nb.a > 0.5 ? abs(db - d0) : 0.0);
+          e = max(e, smoothstep(depthStep, depthStep * 2.0, min(bend, jump * 2.0))); // one thing in front of another
+          vec3 c = n0.xyz * 2.0 - 1.0;
+          float ca = na.a > 0.5 ? 1.0 - dot(c, na.xyz * 2.0 - 1.0) : 0.0;
+          float cb = nb.a > 0.5 ? 1.0 - dot(c, nb.xyz * 2.0 - 1.0) : 0.0;
+          e = max(e, 0.9 * smoothstep(creaseStep, creaseStep * 2.2, max(ca, cb)));   // faces meeting at an angle
+        }
+        return e;
+      }
+
+      void main() {
+        vec4 col = texture2D(tColor, vUv);
+        vec4 n0 = texture2D(tNormal, vUv);
+        float d0 = depthAt(vUv);
+        vec2 o = texel * thickness;
+        float e = max(max(pairEdge(vec2(o.x, 0.0), n0, d0), pairEdge(vec2(0.0, o.y), n0, d0)),
+                      max(pairEdge(o * 0.7071, n0, d0), pairEdge(vec2(o.x, -o.y) * 0.7071, n0, d0)));
+        vec2 o2 = o * 1.5;
+        e = max(e, 0.35 * max(pairEdge(vec2(o2.x, 0.0), n0, d0), pairEdge(vec2(0.0, o2.y), n0, d0)));
+        // The colour pass is premultiplied (soft shadow, antialiased rims):
+        // un-multiply, lay the ink over it by coverage, convert, multiply back.
+        vec3 rgb = col.a > 0.0 ? col.rgb / col.a : vec3(0.0);
+        float a = col.a + e * (1.0 - col.a);
+        gl_FragColor = vec4((rgb * col.a * (1.0 - e) + ink * e) / max(a, 1e-4), a);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb *= gl_FragColor.a;
+      }`,
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
+  });
+  quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), edgeMat));
+
+  // ---------- Tweens and the on-demand loop ----------
+  const tweens = new Set();
+  let dirty = true;
+  let raf = 0;
+  const invalidate = () => { dirty = true; if (!raf) raf = requestAnimationFrame(frame); };
+
+  function tween({ dur = 600, delay = 0, ease = 'inOut', update, done }) {
+    if (reducedMotion()) { dur = Math.min(dur, 1); delay = 0; }
+    const t = { t0: performance.now() + delay, dur, ease: EASE[ease], update, done };
+    t.cancel = () => tweens.delete(t); // stop where it is; `done` does not run
+    tweens.add(t);
+    invalidate();
+    return t;
+  }
+
+  function frame(now) {
+    raf = 0;
+    for (const t of [...tweens]) {
+      if (now < t.t0) continue;
+      const k = t.dur > 0 ? Math.min(1, (now - t.t0) / t.dur) : 1;
+      t.update(t.ease(k), k);
+      if (k >= 1) { tweens.delete(t); t.done?.(); }
+      dirty = true;
+    }
+    if (dirty) { dirty = false; render(); }
+    if (tweens.size) raf = requestAnimationFrame(frame); // otherwise sleep
+  }
+
+  function placeCamera() {
+    const w = host.clientWidth, h = host.clientHeight;
+    const hw = w / (2 * view.zoom), hh = h / (2 * view.zoom);
+    Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh });
+    const c = Math.cos(view.el);
+    camera.position.set(Math.sin(view.az) * c, Math.sin(view.el), Math.cos(view.az) * c).multiplyScalar(420).add(view.target);
+    camera.lookAt(view.target);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  function render() {
+    placeCamera();
+    edgeMat.uniforms.depthRange.value = camera.far - camera.near;
+    renderer.setRenderTarget(rtNormal);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    camera.layers.set(0);
+    scene.overrideMaterial = normalMat;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    camera.layers.enable(1);
+    renderer.setRenderTarget(rtColor);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(quadScene, quadCam);
+    // Callout cards are laid out for the home angle. Once the learner turns the
+    // bench they would cover the model, so only the small readouts stay.
+    const turned = Math.abs(Math.atan2(Math.sin(view.az - homeAng.az), Math.cos(view.az - homeAng.az))) > 0.06;
+    host.classList.toggle('is-away', turned);
+    layoutCallouts();
+  }
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(2, Math.max(1.5, devicePixelRatio)); // supersample on 1x screens: outlines need it
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    rtColor.setSize(w * dpr, h * dpr);
+    rtNormal.setSize(w * dpr, h * dpr);
+    edgeMat.uniforms.texel.value.set(1 / (w * dpr), 1 / (h * dpr));
+    edgeMat.uniforms.thickness.value = 1.15 * dpr; // a little over 1 CSS px either side of the edge
+    leaders.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    invalidate();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+
+  // ---------- Parts: diff by id + key ----------
+  const parts = new Map(); // id -> { group, key }
+  const bounds = new THREE.Box3();
+  const box3 = new THREE.Box3();
+  let homeView = { target: [0, 8, 0], zoom };
+  let homeExtent = null; // projected half-width / half-height of the bench at the home angle
+
+  /**
+   * specs: [{ id, key?, build: () => Object3D, at: [x, y, z], rotY? }]
+   * Same id and key: stays, glides to its new place. Same id, new key: swapped.
+   * Missing: leaves. New: drops in, staggered. This is what makes a lesson
+   * change feel like the bench being re-arranged rather than reloaded.
+   */
+  function setParts(specs) {
+    bounds.makeEmpty();
+    const next = new Set(specs.map((s) => s.id));
+    for (const [id, p] of parts) {
+      if (!next.has(id) || specs.find((s) => s.id === id).key !== p.key) { leave(p.group); parts.delete(id); }
+    }
+    let i = 0;
+    for (const s of specs) {
+      const at = new THREE.Vector3(...s.at);
+      const have = parts.get(s.id);
+      if (have) {
+        const from = have.group.position.clone();
+        if (from.distanceTo(at) > 0.01) tween({ dur: MOTION3D.partMove, update: (e, k) => { have.group.position.lerpVectors(from, at, e); have.group.position.y += Math.sin(Math.PI * k) * (s.hop ?? 10); } });
+        bounds.union(box3.setFromObject(have.group).translate(at.clone().sub(have.group.position)));
+        continue;
+      }
+      const group = s.build();
+      group.rotation.y = s.rotY || 0;
+      group.traverse((o) => { if (o.isMesh && o.layers.mask === 1) { o.castShadow = true; } });
+      group.position.copy(at);
+      bounds.union(box3.setFromObject(group)); // measured at rest, before the drop-in pose
+      group.position.copy(at).setY(at.y + MOTION3D.partIn.from);
+      group.scale.setScalar(0.001);
+      group.visible = false;
+      scene.add(group);
+      parts.set(s.id, { group, key: s.key });
+      tween({
+        dur: MOTION3D.partIn.dur, delay: 220 + MOTION3D.partIn.stagger * i++, ease: 'linear',
+        update: (_, k) => { group.visible = true; group.position.y = at.y + MOTION3D.partIn.from * (1 - EASE.out(k)); group.scale.setScalar(Math.max(0.001, EASE.back(k))); },
+      });
+    }
+    frameHome();
+    invalidate();
+  }
+
+  // Home view: centre the whole bench and zoom so it fills about 70% of the stage.
+  function frameHome() {
+    if (bounds.isEmpty()) return;
+    const c = bounds.getCenter(new THREE.Vector3());
+    const { az: haz, el: hel } = homeAng;
+    const right = new THREE.Vector3(Math.cos(haz), 0, -Math.sin(haz));
+    const up = new THREE.Vector3(-Math.sin(hel) * Math.sin(haz), Math.cos(hel), -Math.sin(hel) * Math.cos(haz));
+    let rw = 1, rh = 1;
+    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+      const d = v.set(x, y, z).sub(c);
+      rw = Math.max(rw, Math.abs(d.dot(right))); rh = Math.max(rh, Math.abs(d.dot(up)));
+    }
+    homeExtent = { rw, rh };
+    homeView = { target: [c.x, c.y, c.z], zoom: fitZoom() };
+  }
+
+  /** Zoom that makes the bench fill fw of the stage's half-width and fh of its half-height. */
+  function fitZoom([fw, fh] = [0.36, 0.3]) {
+    if (!homeExtent) return zoom;
+    return Math.min(22, (host.clientWidth * fw) / homeExtent.rw, (host.clientHeight * fh) / homeExtent.rh);
+  }
+
+  /** Reveal a kit.wire() mesh from its first end to its last. */
+  function drawIn(mesh, { dur = 620, delay = 0 } = {}) {
+    const n = mesh.userData.indexCount;
+    tween({ dur, delay, update: (e) => mesh.geometry.setDrawRange(0, Math.floor((n * e) / 6) * 6) });
+  }
+
+  function leave(group) {
+    const y = group.position.y;
+    tween({ dur: MOTION3D.partOut, ease: 'in', update: (e) => { group.scale.setScalar(Math.max(0.001, 1 - e)); group.position.y = y + 30 * e; }, done: () => { scene.remove(group); dispose(group); } });
+  }
+
+  function dispose(root) {
+    root.traverse((o) => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
+  }
+
+  // ---------- Callouts: HTML cards with dashed leaders to 3D anchors ----------
+  let callouts = [];
+  const v = new THREE.Vector3();
+
+  /** list: [{ anchor: 'partId' | 'partId.anchorName' | [x,y,z], title, body, dx, dy, pill? }] */
+  function setCallouts(list) {
+    calloutLayer.innerHTML = '';
+    leaders.innerHTML = '';
+    callouts = list.map((c, i) => {
+      const el = document.createElement(c.pill ? 'div' : 'article');
+      el.className = c.pill ? 'readout' : 'callout';
+      el.innerHTML = c.pill ? c.title : `<h3>${c.title}</h3><p>${c.body || ''}</p>`;
+      el.style.transitionDelay = `${(reducedMotion() ? 0 : MOTION3D.calloutDelay) + i * 60}ms`;
+      calloutLayer.append(el);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', 4);
+      if (!c.pill) leaders.append(line, dot);
+      requestAnimationFrame(() => el.classList.add('is-in'));
+      return { ...c, el, line, dot };
+    });
+    invalidate();
+  }
+
+  /** Change a callout's text in place (live readings) without rebuilding it. */
+  function setCalloutText(i, title, body = '') {
+    const c = callouts[i];
+    if (!c) return;
+    c.el.innerHTML = c.pill ? title : `<h3>${title}</h3><p>${body}</p>`;
+    invalidate();
+  }
+
+  const warned = new Set();
+  function anchorPoint(anchor) {
+    if (Array.isArray(anchor)) return v.set(...anchor);
+    const [id, name] = anchor.split('.');
+    const group = parts.get(id)?.group;
+    if (!group) return null;
+    const node = name ? group.getObjectByName(name) : group;
+    if (name && !node && !warned.has(anchor)) { warned.add(anchor); console.warn(`callout anchor "${anchor}" not found; using the part's origin`); }
+    return (node || group).getWorldPosition(v);
+  }
+
+  function layoutCallouts() {
+    const w = host.clientWidth, h = host.clientHeight;
+    for (const c of callouts) {
+      const p = anchorPoint(c.anchor);
+      if (!p) { c.el.style.visibility = 'hidden'; continue; }
+      c.el.style.visibility = '';
+      p.project(camera);
+      const ax = (p.x * 0.5 + 0.5) * w, ay = (-p.y * 0.5 + 0.5) * h;
+      // Keep cards inside the stage; the leader still reaches the real anchor.
+      const mw = c.el.offsetWidth / 2 + 8, mh = c.el.offsetHeight / 2 + 8;
+      const cx = Math.min(w - mw, Math.max(mw, ax + (c.dx || 0)));
+      const cy = Math.min(h - mh, Math.max(mh, ay + (c.dy || 0)));
+      c.el.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) translate(-50%, -50%)`;
+      if (c.pill) continue;
+      // Leave the card from the edge nearest the anchor, with one elbow.
+      const ey = cy + (c.dy < 0 ? 1 : -1) * (c.el.offsetHeight / 2);
+      c.line.setAttribute('d', `M${cx.toFixed(1)} ${ey.toFixed(1)}L${cx.toFixed(1)} ${((ey + ay) / 2).toFixed(1)}L${ax.toFixed(1)} ${ay.toFixed(1)}`);
+      c.dot.setAttribute('cx', ax); c.dot.setAttribute('cy', ay);
+    }
+  }
+
+  // ---------- Camera moves and controls ----------
+  function flyTo({ target, az = view.az, el = view.el, zoom: z = view.zoom }, dur = MOTION3D.camera) {
+    const from = { t: view.target.clone(), az: view.az, el: view.el, z: Math.log(view.zoom) };
+    const to = target ? new THREE.Vector3(...target) : from.t;
+    tween({ dur, update: (e) => { view.target.lerpVectors(from.t, to, e); view.az = from.az + (az - from.az) * e; view.el = from.el + (el - from.el) * e; view.zoom = Math.exp(from.z + (Math.log(z) - from.z) * e); } });
+  }
+  const turn = (dir) => flyTo({ az: view.az + dir * 90 * DEG }, 620); // quarter turns keep the drafting angle
+  const zoomBy = (f) => flyTo({ zoom: Math.min(22, Math.max(3, view.zoom * f)) }, 300);
+
+  let drag = null;
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) / view.zoom, dy = (e.clientY - drag.y) / view.zoom;
+    drag = { x: e.clientX, y: e.clientY };
+    // Pan on the ground plane, in the camera's own left/forward directions.
+    view.target.x -= Math.cos(view.az) * dx + (Math.sin(view.az) * dy) / Math.sin(view.el);
+    view.target.z -= -Math.sin(view.az) * dx + (Math.cos(view.az) * dy) / Math.sin(view.el);
+    invalidate();
+  });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = Math.min(22, Math.max(3, view.zoom * Math.exp(-e.deltaY * 0.0018))); invalidate(); }, { passive: false });
+
+  /**
+   * Change the ink and shadow colours (a theme switch). Draws at once rather
+   * than on the next frame, so a view transition captures the new look.
+   */
+  function setLook({ ink: i, shadow: sh, shadowOpacity: so } = {}) {
+    if (i) edgeMat.uniforms.ink.value.set(i);
+    if (sh) floor.material.color.set(sh);
+    if (so != null) floor.material.opacity = so;
+    dirty = false;
+    render();
+  }
+
+  resize();
+  return {
+    scene, camera, view, tween, invalidate, setParts, setCallouts, setCalloutText, drawIn, flyTo, turn, zoomBy, setLook,
+    part: (id) => parts.get(id)?.group,
+    // v2.fit = [fw, fh] re-fits the auto-framing to a different share of the
+    // stage (tall benches need more than the default 30% of the height); it
+    // follows the stage size, unlike a fixed zoom.
+    // az / el (radians) change the home angle itself, not only this flight.
+    home: ({ fit, az, el, ...v2 } = {}) => {
+      if (az != null) homeAng.az = az;
+      if (el != null) homeAng.el = el;
+      frameHome();
+      return flyTo({ ...homeView, ...(fit ? { zoom: fitZoom(fit) } : {}), az: homeAng.az, el: homeAng.el, ...v2 }, 1100);
+    },
+    destroy() { cancelAnimationFrame(raf); ro.disconnect(); for (const p of parts.values()) dispose(p.group); renderer.dispose(); rtColor.dispose(); rtNormal.dispose(); host.innerHTML = ''; },
+  };
+}
+return { EASE, MOTION3D, createStage3D };
+})();
+__m["js/theme.js"] = (() => {
+// Theme switching that feels fluid instead of flipping.
+//
+// With the View Transitions API the browser keeps a picture of the old theme
+// on screen while the new one is revealed through a circle that grows out of
+// the toggle button. Where the API is missing, every colour eases across
+// instead (the .is-theming rule in the stylesheet). With reduced motion on,
+// the theme simply changes.
+//
+// The stylesheet must switch off the default cross-fade, or both play at once:
+//   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+const THEME_MOTION = { reveal: 620, ease: 'cubic-bezier(0.4, 0, 0.2, 1)', fade: 520 };
+
+const ICON = {
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+};
+
+/**
+ * Draw the tab icon in the current accent colour, so a new skin or brand
+ * colour needs no hand-edited favicon. Call once at start; switchTheme()
+ * calls it again because some skins change the accent in dark mode.
+ */
+function paintFavicon() {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (!accent) return;
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='${accent}'/></svg>`;
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+/** Draw the icon for the theme the button would switch TO, and name it. */
+function paintToggle(btn) {
+  const dark = currentTheme() === 'dark';
+  btn.innerHTML = dark ? ICON.sun : ICON.moon;
+  btn.setAttribute('aria-label', dark ? 'Switch to the light theme' : 'Switch to the dark theme');
+}
+
+/**
+ * Flip the theme, revealing the new one from `btn`.
+ * `onApply(theme)` runs at the moment the page changes: use it for anything
+ * that does not follow CSS on its own, such as a WebGL scene's ink colour.
+ * Returns the new theme name so the caller can save it.
+ */
+function switchTheme(btn, { onApply } = {}) {
+  const root = document.documentElement;
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const apply = () => { root.dataset.theme = next; paintToggle(btn); paintFavicon(); onApply?.(next); };
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return next; }
+
+  if (!document.startViewTransition) {
+    root.classList.add('is-theming');
+    apply();
+    setTimeout(() => root.classList.remove('is-theming'), THEME_MOTION.fade);
+    return next;
+  }
+
+  // Grow from the centre of the button to the farthest corner of the window.
+  const box = btn.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready
+    .then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: THEME_MOTION.reveal, easing: THEME_MOTION.ease, pseudoElement: '::view-transition-new(root)' },
+    ))
+    .catch(() => { /* transition skipped (tab hidden, or a newer one started): the theme is already applied */ });
+  return next;
+}
+return { THEME_MOTION, paintFavicon, currentTheme, paintToggle, switchTheme };
+})();
+__m["js/engine/kit.js"] = (() => {
+// Modelling kit. Everything is procedural: no model files, no image textures.
+// Work in real units (here 1 unit = 1 cm) so parts fit each other without
+// guessing, and name the points other things attach to with anchor().
+//
+// The house shape is SOFT: outlines have rounded corners and every solid has
+// a small bevel where its faces meet. A soft edge catches a highlight, keeps
+// the ink line calm at corners, and makes a part read as a moulded object
+// instead of a CAD block. Reach for plate / rbox / rcyl / profile first and
+// keep the sharp box() and cyl() for things that really are sharp or tiny.
+
+
+
+
+
+const CREASE = Math.PI / 4.5; // faces within 40 degrees of each other shade as one smooth surface
+
+/** Plain standard material. Colour does the work; keep roughness high. */
+const mat = (color, rough = 0.6, metal = 0, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+
+// ---------- Outlines ----------
+
+/** Closed outline through [x, y] points with every corner rounded by r. */
+function roundedShape(points, r) {
+  const shape = new THREE.Shape();
+  const n = points.length;
+  const toward = (p, q) => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const k = Math.min(r, len / 2) / len;
+    return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  };
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const a = toward(p, points[(i - 1 + n) % n]), b = toward(p, points[(i + 1) % n]);
+    if (i === 0) shape.moveTo(...a); else shape.lineTo(...a);
+    shape.quadraticCurveTo(p[0], p[1], b[0], b[1]);
+  }
+  shape.closePath();
+  return shape;
+}
+
+/** Rounded rectangle outline, centred. r may be up to half the shorter side (a pill). */
+function roundedRect(w, d, r) {
+  const x = w / 2, y = d / 2;
+  r = Math.max(0.001, Math.min(r, x, y));
+  const s = new THREE.Shape();
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+
+function extruded(shape, length, bevel) {
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.001, length - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 20,
+  });
+  geo.translate(0, 0, bevel); // now spans 0 .. length along the extrusion
+  return toCreasedNormals(geo, CREASE);
+}
+
+// ---------- Solids ----------
+
+/**
+ * A flat outline raised from the floor, with softened top and bottom edges:
+ * boards, bases, beams, lids, anything cut from sheet. The outline is drawn
+ * on the floor plane (x across, y towards the back) and its base sits at y.
+ */
+function raised(shape, h, material, { y = 0, bevel = Math.min(0.6, h * 0.22) } = {}) {
+  const geo = extruded(shape, h, bevel);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, material);
+  m.position.y = y;
+  return m;
+}
+
+/**
+ * Rounded-rectangle plate sitting ON y: w along x, d along z, h tall.
+ * `r` is the corner radius seen from above; `bevel` softens the top and bottom
+ * edges. Outer size is exactly w x h x d.
+ */
+function plate(w, h, d, material, x = 0, y = 0, z = 0, { r = Math.min(w, d) * 0.18, bevel = Math.min(0.6, h * 0.22) } = {}) {
+  bevel = Math.min(bevel, h * 0.45, Math.min(w, d) * 0.2); // a thin plate cannot take a big bevel
+  const m = raised(roundedRect(w - 2 * bevel, d - 2 * bevel, Math.max(0.01, r - bevel)), h, material, { y, bevel });
+  m.position.x = x; m.position.z = z;
+  return m;
+}
+
+/**
+ * An outline drawn in x, y (y up) given thickness d along z, centred on z = 0,
+ * with softened front and back edges: gears, discs, crank arms, anything that
+ * stands upright facing the viewer. Holes in the shape (shape.holes) are kept.
+ * Unlike profile() the outline is not inset, so it grows by `bevel`.
+ */
+function slab(shape, d, material, { bevel = Math.min(0.3, d * 0.3) } = {}) {
+  const geo = extruded(shape, d, bevel);
+  geo.translate(0, 0, -d / 2);
+  return new THREE.Mesh(geo, material);
+}
+
+/**
+ * Round rod with soft ends between two points [x, y, z]: frame tubes, axles,
+ * spindles, stays. Any direction.
+ */
+function rod(from, to, r, material, radial = 24) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+  const dir = b.clone().sub(a);
+  const len = dir.length();
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 4, radial), material);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  return m;
+}
+
+/**
+ * A side-view outline given thickness: wedges, brackets, ramps, hooks. Points
+ * are [x, y] with y up; the solid is centred on z and `d` deep, with rounded
+ * corners (r) and softened front and back edges (bevel).
+ */
+function profile(points, d, material, { r = 1, bevel = 0.5 } = {}) {
+  // The bevel grows the outline, so pull the points in by the same amount first.
+  const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length;
+  const inset = points.map(([px, py]) => {
+    const len = Math.hypot(px - cx, py - cy) || 1;
+    return [px - ((px - cx) / len) * bevel * 1.4, py - ((py - cy) / len) * bevel * 1.4];
+  });
+  const geo = extruded(roundedShape(inset, r), d, bevel);
+  geo.translate(0, 0, -d / 2);
+  return new THREE.Mesh(geo, material);
+}
+
+/** Triangular block lying along z: base width w, height h, depth d, soft corners. */
+function wedge(w, h, d, material, opts) {
+  return profile([[-w / 2, 0], [w / 2, 0], [0, h]], d, material, opts);
+}
+
+/**
+ * Box with every edge softened, sitting ON y. For anything a hand would pick
+ * up. Default radius is 12% of the shortest side.
+ */
+function rbox(w, h, d, material, x = 0, y = 0, z = 0, r = Math.min(w, h, d) * 0.12) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 6, r), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/**
+ * Upright cylinder with rounded shoulders, sitting ON y: weights, knobs,
+ * cans, wheels on their side, buttons. `edge` is the shoulder radius.
+ */
+function rcyl(r, h, material, x = 0, y = 0, z = 0, { edge = Math.min(r, h) * 0.22, segments = 48 } = {}) {
+  const pts = [new THREE.Vector2(0, 0)];
+  const arc = (cx, cy, from, to) => { for (let i = 0; i <= 6; i++) { const t = from + ((to - from) * i) / 6; pts.push(new THREE.Vector2(cx + Math.cos(t) * edge, cy + Math.sin(t) * edge)); } };
+  arc(r - edge, edge, -Math.PI / 2, 0);
+  arc(r - edge, h - edge, 0, Math.PI / 2);
+  pts.push(new THREE.Vector2(0, h));
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, segments), material);
+  m.position.set(x, y, z);
+  return m;
+}
+
+/** Rod with round ends lying along x, centred: batteries, handles, pegs, pills. */
+function capsule(r, length, material) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.001, length - 2 * r), 10, 32), material);
+  m.rotation.z = Math.PI / 2;
+  return m;
+}
+
+/** Sharp box sitting ON y. Only for things that are sharp or too small to round. */
+function box(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/** Sharp upright cylinder sitting ON y: pins, posts, thin rods. */
+function cyl(r, h, material, x = 0, y = 0, z = 0, segments = 32) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, segments), material);
+  m.position.set(x, y + h / 2, z);
+  return m;
+}
+
+/**
+ * A wire, rope or hose between two points, arched upward. It is created
+ * undrawn; reveal it with stage.drawIn(mesh) so it appears to be plugged in.
+ */
+function wire(from, to, { color = '#d64a3a', arch = 10, radius = 1 } = {}) {
+  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+  const up = new THREE.Vector3(0, arch, 0);
+  const curve = new THREE.CubicBezierCurve3(a, a.clone().add(up), b.clone().add(up), b);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, radius, 12), mat(color, 0.45));
+  m.userData.indexCount = m.geometry.index.count;
+  m.geometry.setDrawRange(0, 0);
+  return m;
+}
+
+/** A named empty: where callout leaders and readouts attach. */
+function anchor(name, x, y, z) {
+  const o = new THREE.Object3D();
+  o.name = name;
+  o.position.set(x, y, z);
+  return o;
+}
+
+function group(...children) {
+  const g = new THREE.Group();
+  if (children.length) g.add(...children);
+  return g;
+}
+
+/**
+ * Label painted on a canvas: scales, markings, text on parts. It lies flat;
+ * for a vertical face set `mesh.rotation.x = 0`. For live text call
+ * `mesh.userData.redraw(draw?)`, which clears and repaints the canvas.
+ */
+function decal(w, h, draw, px = 12) {
+  const c = document.createElement('canvas');
+  c.width = w * px; c.height = h * px;
+  const ctx = c.getContext('2d');
+  ctx.scale(px, px);
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.rotation.x = -Math.PI / 2;
+  m.layers.set(1); // not outlined
+  m.userData.redraw = (fn = draw) => { ctx.clearRect(0, 0, w, h); fn(ctx, w, h); tex.needsUpdate = true; };
+  return m;
+}
+return { mat, roundedShape, roundedRect, raised, plate, slab, rod, profile, wedge, rbox, rcyl, capsule, box, cyl, wire, anchor, group, decal };
+})();
+__m["js/lessons/gears.js"] = (() => {
+// Live-bench lesson: a bicycle drivetrain on a workbench. Pick a chainring and
+// a cog, press Pedal, and the wheel turns front ÷ rear times. Every number on
+// screen (callouts, pills, sums, table) is derived from the constants below
+// through solve().
+
+
+
+const { mat, plate, rbox, rcyl, slab, rod, roundedRect, profile, anchor, group, decal } = __m["js/engine/kit.js"];
+
+// ---------- The numbers the learner works with ----------
+const FRONT = [34, 42, 50];          // chainring teeth
+const REAR = [11, 15, 21, 28];       // cog teeth
+const WHEEL_AROUND = 2.1;            // metres travelled per wheel turn
+const EASIEST = { front: 34, rear: 28 };
+const EASIEST_RATIO = EASIEST.front / EASIEST.rear;
+
+// ---------- Model geometry (1 unit = 1 cm) ----------
+const PITCH = 1.9;                   // cm per tooth in the model; a real chain is 1.27 cm, so the gears are drawn 1.5× life size
+const WHEEL_R = (WHEEL_AROUND * 100) / (2 * Math.PI); // 33.4 cm: the real 2.1 m wheel
+const AXLE_Y = 40, REAR_X = -30, BB_X = 22, CHAIN_Z = 8;
+const STAY = REAR_X - BB_X;          // rear axle relative to the crank axle
+const CRANK = 20;
+const BOARD_H = 3, RULER_Z = 32, RULER_X0 = -66, CM_PER_M = 11, TOKEN_R = 2.6;
+const PEDAL_MS = 2800;
+
+const C = {
+  wood: '#d3a56c', woodDark: '#a8743f', frame: '#2f8a7c', frameDark: '#226b60', steel: '#c4cad3', alloy: '#9ba3af',
+  dark: '#3a3f48', rubber: '#2e3137', brass: '#d9a441', chainA: '#4d525c', chainB: '#8d939e', amber: '#f3c33b',
+  accent: '#e0661d', stand: '#5b6474',
+};
+const M = Object.fromEntries(Object.entries({
+  wood: [C.wood, 0.75], woodDark: [C.woodDark, 0.8], frame: [C.frame, 0.45], frameDark: [C.frameDark, 0.5],
+  steel: [C.steel, 0.35, 0.55], alloy: [C.alloy, 0.4, 0.45], dark: [C.dark, 0.55, 0.2], rubber: [C.rubber, 0.85],
+  brass: [C.brass, 0.38, 0.5], chainA: [C.chainA, 0.5, 0.35], chainB: [C.chainB, 0.4, 0.5], amber: [C.amber, 0.4],
+  accent: [C.accent, 0.5], stand: [C.stand, 0.6, 0.2],
+}).map(([k, a]) => [k, mat(...a)]));
+
+const fmt = (n) => n.toFixed(2);
+const pitchR = (teeth) => (teeth * PITCH) / (2 * Math.PI);
+const TAU = Math.PI * 2;
+
+// ---------- Modelling helpers ----------
+
+/** Upright cylinder turned to lie along z, from z0 to z1. */
+function zcyl(r, z0, z1, material, edge) {
+  const m = rcyl(r, z1 - z0, material, 0, 0, 0, edge ? { edge } : undefined);
+  m.rotation.x = Math.PI / 2;
+  m.position.z = z0;
+  const g = group(m);
+  return g;
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** Toothed outline with rounded, flat-topped teeth; optional round holes for a spider. */
+function gearShape(teeth, holes = 0) {
+  const rp = pitchR(teeth), h = PITCH * 0.44, per = 8;
+  const pts = [];
+  for (let i = 0; i < teeth * per; i++) {
+    const th = (i / (teeth * per)) * TAU, u = (i % per) / per;
+    const f = smooth(0.05, 0.4, u) * (1 - smooth(0.6, 0.95, u));
+    const r = rp - h * 0.55 + h * f;
+    pts.push(new THREE.Vector2(Math.cos(th) * r, Math.sin(th) * r));
+  }
+  const shape = new THREE.Shape(pts);
+  const root = rp - h * 0.55;
+  for (let i = 0; i < holes; i++) {
+    const a = (i / holes) * TAU + Math.PI / 2;
+    shape.holes.push(new THREE.Path().absarc(Math.cos(a) * root * 0.56, Math.sin(a) * root * 0.56, root * 0.24, 0, TAU, true));
+  }
+  return shape;
+}
+
+function ring(rOut, rIn) {
+  const s = new THREE.Shape().absarc(0, 0, rOut, 0, TAU, false);
+  s.holes.push(new THREE.Path().absarc(0, 0, rIn, 0, TAU, true));
+  return s;
+}
+
+// ---------- Parts ----------
+
+function bench() {
+  const standAt = [BB_X - 8.2, AXLE_Y + 27, 0]; // where the clamp holds the seat tube
+  return group(
+    plate(128, BOARD_H, 74, M.wood, -13, 0, 4, { r: 6 }),
+    plate(16, 1.6, 14, M.stand, standAt[0], BOARD_H, -24, { r: 4 }),
+    rod([standAt[0], BOARD_H, -24], [standAt[0], standAt[1], -24], 1.5, M.stand),
+    rod([standAt[0], standAt[1], -24], [standAt[0], standAt[1], -2.6], 1.1, M.stand),
+    zclamp(standAt),
+  );
+}
+function zclamp([x, y]) {
+  const c = zcyl(2.6, -3.2, -1.4, M.dark);
+  c.position.set(x, y, 0);
+  return c;
+}
+
+function frame() {
+  const top = [Math.cos((107 * Math.PI) / 180) * 34, Math.sin((107 * Math.PI) / 180) * 34];
+  return group(
+    zcyl(2.7, -4.6, 4.6, M.frame), // the frame's crank-axle shell
+    rod([0, 0, 3.6], [STAY, 0, 4.6], 1.15, M.frame),
+    rod([0, 0, -3.6], [STAY, 0, -4.6], 1.15, M.frame),
+    rod([0, 0, 0], top.concat(0), 1.7, M.frame),
+    rod([top[0] + 0.4, top[1] - 1.4, 1.6], [STAY, 0, 4.6], 0.95, M.frame),
+    rod([top[0] + 0.4, top[1] - 1.4, -1.6], [STAY, 0, -4.6], 0.95, M.frame),
+    rod(top.concat(0), [top[0] - 1.2, top[1] + 4, 0], 1.2, M.steel), // seat post stub
+    slab(roundedRect(5, 5, 2.4), 1.2, M.frameDark).translateX(STAY).translateZ(5.4),
+    slab(roundedRect(5, 5, 2.4), 1.2, M.frameDark).translateX(STAY).translateZ(-5.4),
+  );
+}
+
+function wheel() {
+  const spin = group();
+  spin.name = 'spin';
+  const tyre = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R - 1.9, 1.9, 16, 110), M.rubber);
+  const rim = slab(ring(WHEEL_R - 3.3, WHEEL_R - 5.6), 2.2, M.steel, { bevel: 0.5 });
+  spin.add(tyre, rim);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * TAU, side = i % 2 ? 1 : -1;
+    spin.add(rod([Math.cos(a + side * 0.05) * 2.4, Math.sin(a + side * 0.05) * 2.4, side * 2.4], [Math.cos(a) * (WHEEL_R - 5), Math.sin(a) * (WHEEL_R - 5), 0], 0.28, M.alloy, 8));
+  }
+  spin.add(zcyl(2.2, -3.2, 3.2, M.alloy), zcyl(3.6, -3, -2.2, M.alloy), zcyl(3.6, 2.2, 3, M.alloy));
+  spin.add(zcyl(2.1, 3, CHAIN_Z - 0.6, M.dark)); // the cog sits on this
+  // A reflector clipped to two spokes, so the turns can be counted.
+  const reflector = rbox(3.2, 6, 1.2, M.amber, 0, -3, 0, 0.5);
+  const holder = group(reflector);
+  holder.position.set(Math.cos(TAU * 0.075) * 20, Math.sin(TAU * 0.075) * 20, 0.9);
+  holder.rotation.z = TAU * 0.075 - Math.PI / 2;
+  spin.add(holder);
+  return group(
+    spin,
+    rod([0, 0, -6], [0, 0, 6], 0.75, M.steel),
+    anchor('rim', -Math.cos(Math.PI / 4) * WHEEL_R, Math.sin(Math.PI / 4) * WHEEL_R, 0),
+    anchor('top', 0, WHEEL_R, 0),
+  );
+}
+
+function cog(teeth) {
+  const spin = group(slab(gearShape(teeth), 0.9, M.brass, { bevel: 0.22 }));
+  spin.name = 'spin';
+  return group(spin, zcyl(1.6, 0.2, 1.3, M.dark), anchor('top', 0, pitchR(teeth) + 0.5, 0.5));
+}
+
+function chainring(teeth) {
+  const spin = group(slab(gearShape(teeth, 5), 0.9, M.steel, { bevel: 0.22 }));
+  spin.name = 'spin';
+  return group(spin, anchor('top', -pitchR(teeth) * 0.5, pitchR(teeth) * 0.87, 0.5));
+}
+
+function pedal(side) {
+  const p = group(
+    rod([0, 0, 0], [0, 0, side * 4.2], 0.6, M.steel),
+    rbox(7, 2.2, 7.6, M.dark, 0, -1.1, side * 8, 0.8),
+    rbox(4.2, 0.8, 1, M.amber, 0, -0.4, side * 12, 0.3),
+  );
+  p.name = side > 0 ? 'pedalR' : 'pedalL';
+  p.position.set(side * CRANK, 0, side * 10.6);
+  return p;
+}
+
+function cranks() {
+  const spin = group(
+    rod([0, 0, -11.4], [0, 0, 11.4], 1, M.steel),
+    zcyl(3.6, CHAIN_Z + 0.5, CHAIN_Z + 2, M.alloy),
+    slab(roundedRect(CRANK + 5.2, 3.8, 1.9), 1.6, M.dark).translateX(CRANK / 2).translateZ(10.6),
+    slab(roundedRect(CRANK + 5.2, 3.8, 1.9), 1.6, M.dark).translateX(-CRANK / 2).translateZ(-10.6),
+    pedal(1), pedal(-1),
+  );
+  spin.name = 'spin';
+  return group(spin, anchor('effort', CRANK + 1, 0, 20));
+}
+
+// The chain: two instanced meshes of rounded links (dark outer plates, light
+// inner ones) laid along the loop around both gears. layout() re-lays them for
+// any pair of gear sizes and any amount of travel, so the chain can both run
+// and stretch smoothly to a new gear.
+function chainPath(R, r, D) {
+  const b = Math.asin((R - r) / D), cb = Math.cos(b), sb = Math.sin(b);
+  const tan = D * cb, arcF = R * (Math.PI + 2 * b), arcR = r * (Math.PI - 2 * b);
+  const L = 2 * tan + arcF + arcR;
+  const P1 = [-r * sb, r * cb], P2 = [D - R * sb, R * cb], Q2 = [D - R * sb, -R * cb], Q1 = [-r * sb, -r * cb];
+  const line = (A, B, k) => [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, Math.atan2(B[1] - A[1], B[0] - A[0])];
+  const at = (s) => {
+    s = ((s % L) + L) % L;
+    if (s < tan) return line(P1, P2, s / tan);
+    s -= tan;
+    if (s < arcF) { const a = Math.PI / 2 + b - s / R; return [D + R * Math.cos(a), R * Math.sin(a), a - Math.PI / 2]; }
+    s -= arcF;
+    if (s < tan) return line(Q2, Q1, s / tan);
+    s -= tan;
+    const a = -Math.PI / 2 - b - s / r;
+    return [r * Math.cos(a), r * Math.sin(a), a - Math.PI / 2];
+  };
+  return { L, at, mid: [P1[0] + (P2[0] - P1[0]) * 0.68, P1[1] + (P2[1] - P1[1]) * 0.68] }; // a point on the top run, nearer the chainring
+}
+
+function chain() {
+  const MAX = 56;
+  const geo = new RoundedBoxGeometry(PITCH * 0.98, 1.05, 1.7, 3, 0.32);
+  const meshes = [new THREE.InstancedMesh(geo, M.chainA, MAX), new THREE.InstancedMesh(geo, M.chainB, MAX)];
+  meshes.forEach((m) => { m.frustumCulled = false; });
+  const mid = anchor('mid', 0, 0, 1);
+  const g = group(...meshes, mid);
+  const o = new THREE.Object3D();
+  g.userData.layout = (R, r, s) => {
+    const path = chainPath(R, r, -STAY);
+    const n = Math.max(2, Math.round(path.L / PITCH / 2) * 2), step = path.L / n;
+    const counts = [0, 0];
+    for (let i = 0; i < n; i++) {
+      const [x, y, a] = path.at(s + i * step);
+      o.position.set(x, y, 0);
+      o.rotation.set(0, 0, a);
+      o.updateMatrix();
+      const k = i % 2;
+      meshes[k].setMatrixAt(counts[k]++, o.matrix);
+    }
+    meshes.forEach((m, k) => { m.count = counts[k]; m.instanceMatrix.needsUpdate = true; });
+    mid.position.set(path.mid[0], path.mid[1] + 0.6, 1);
+  };
+  g.userData.layout(pitchR(42), pitchR(21), 0);
+  g.userData.fresh = true;
+  return g;
+}
+
+function ruler(dist) {
+  const W = 120, H = 11;
+  const board = decal(W, H, (ctx) => {
+    const x0 = RULER_X0 - (-13 - W / 2 + 2); // canvas x of 0 m
+    ctx.strokeStyle = ctx.fillStyle = '#6f5636';
+    ctx.lineWidth = 0.3;
+    ctx.beginPath(); ctx.moveTo(x0, 2); ctx.lineTo(x0 + 10 * CM_PER_M, 2); ctx.stroke();
+    ctx.textAlign = 'center';
+    for (let m = 0; m <= 10; m += 0.5) {
+      const x = x0 + m * CM_PER_M, whole = m % 1 === 0;
+      ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(x, whole ? 5 : 3.6); ctx.stroke();
+      if (whole) { ctx.font = '600 3.1px "JetBrains Mono", monospace'; ctx.fillText(m === 10 ? '10 m' : String(m), x, 8.8); }
+    }
+  });
+  board.position.set(-13 + 2, 0.06, 0);
+
+  const roll = group(
+    new THREE.Mesh(new THREE.TorusGeometry(TOKEN_R - 0.7, 0.7, 14, 48), M.rubber),
+    zcyl(0.7, -0.6, 0.6, M.steel),
+    rod([0, 0, 0], [0, TOKEN_R - 1.2, 0], 0.22, M.alloy),
+    rod([0, 0, 0], [Math.cos(-Math.PI / 6) * (TOKEN_R - 1.2), Math.sin(-Math.PI / 6) * (TOKEN_R - 1.2), 0], 0.22, M.alloy),
+    rod([0, 0, 0], [Math.cos((-5 * Math.PI) / 6) * (TOKEN_R - 1.2), Math.sin((-5 * Math.PI) / 6) * (TOKEN_R - 1.2), 0], 0.22, M.alloy),
+  );
+  roll.name = 'roll';
+  roll.position.y = TOKEN_R + 0.1;
+  const token = group(roll);
+  token.name = 'token';
+  token.position.x = RULER_X0;
+
+  const flag = group(
+    rcyl(1.5, 0.8, M.dark, 0, 0, 0),
+    rod([0, 0.4, 0], [0, 13, 0], 0.35, M.dark),
+    profile([[0, 0], [6.4, -2], [0, -4]], 0.8, M.accent, { r: 0.5, bevel: 0.2 }).translateY(12.8).translateX(0.2),
+    anchor('top', 3, 13.6, 0),
+  );
+  flag.name = 'flag';
+  flag.position.x = RULER_X0 + dist * CM_PER_M;
+  flag.position.z = -3;
+  return group(board, token, flag);
+}
+
+// ---------- Live state of the moving parts (angles in radians, chain travel in cm) ----------
+// `morph` holds the gear-change tweens (chain stretch, flag move); `runs` the
+// pedal stroke and the little wheel rolling home. Pedal never cuts a gear change short.
+const st = { crank: 0, wheel: 0, chainS: 0, R: 0, r: 0, tok: 0, morph: [], runs: [], running: false };
+
+function cancelRuns() { st.runs.forEach((t) => t.cancel()); st.runs = []; st.running = false; }
+function cancelMorph() { st.morph.forEach((t) => t.cancel()); st.morph = []; }
+
+function pose(stage) {
+  const spin = (id) => stage.part(id)?.getObjectByName('spin');
+  const crank = spin('cranks');
+  if (crank) {
+    crank.rotation.z = st.crank;
+    crank.getObjectByName('pedalR').rotation.z = -st.crank; // pedals stay level, as under a foot
+    crank.getObjectByName('pedalL').rotation.z = -st.crank;
+  }
+  if (spin('chainring')) spin('chainring').rotation.z = st.crank;
+  if (spin('wheel')) spin('wheel').rotation.z = st.wheel;
+  if (spin('cog')) spin('cog').rotation.z = st.wheel;
+  stage.part('chain')?.userData.layout(st.R, st.r, st.chainS);
+  const token = stage.part('ruler')?.getObjectByName('token');
+  if (token) {
+    token.position.x = RULER_X0 + st.tok * CM_PER_M;
+    token.getObjectByName('roll').rotation.z = -(st.tok * CM_PER_M) / TOKEN_R;
+  }
+  stage.invalidate();
+}
+
+const turnsPill = (n) => `wheel: ${fmt(n)} turns`;
+
+const __default = {
+  id: 'gears',
+  title: 'Effort for speed',
+  cardTitle: '1. Effort for speed',
+  heading: 'Effort buys distance',
+  lede: 'Each pedal turn pulls the chainring’s teeth of chain onto the cog, and the cog turns the wheel. Farther per turn means a harder push.',
+  features: [
+    ['⚙', 'Pick a <b>chainring</b> and a <b>cog</b> below'],
+    ['↻', 'Press <b>Pedal one turn</b> (or L) and watch'],
+    ['⇄', 'The two bars always rise together'],
+  ],
+  params: [
+    { key: 'front', label: 'Chainring', type: 'choice', value: 42, unit: 'teeth', options: FRONT, rebuild: true },
+    { key: 'rear', label: 'Cog', type: 'choice', value: 21, unit: 'teeth', options: REAR, rebuild: true },
+  ],
+  view: { az: (22 * Math.PI) / 180, el: (24 * Math.PI) / 180, fit: [0.46, 0.42] },
+
+  solve(v) {
+    const turns = v.front / v.rear;            // wheel turns per pedal turn (the gear ratio)
+    const dist = turns * WHEEL_AROUND;         // metres per pedal turn
+    const effort = turns / EASIEST_RATIO;      // push on the pedals, easiest gear = 1
+    return { turns, dist, effort, perMetre: effort / dist, easiest: v.front === EASIEST.front && v.rear === EASIEST.rear };
+  },
+
+  parts: (v) => {
+    const dist = (v.front / v.rear) * WHEEL_AROUND;
+    return [
+      { id: 'bench', build: bench, at: [0, 0, 0] },
+      { id: 'frame', build: frame, at: [BB_X, AXLE_Y, 0] },
+      { id: 'wheel', build: wheel, at: [REAR_X, AXLE_Y, 0] },
+      { id: 'cog', key: `cog${v.rear}`, build: () => cog(v.rear), at: [REAR_X, AXLE_Y, CHAIN_Z] },
+      { id: 'chainring', key: `ring${v.front}`, build: () => chainring(v.front), at: [BB_X, AXLE_Y, CHAIN_Z] },
+      { id: 'chain', build: chain, at: [REAR_X, AXLE_Y, CHAIN_Z] },
+      { id: 'cranks', build: cranks, at: [BB_X, AXLE_Y, 0] },
+      { id: 'ruler', build: () => ruler(dist), at: [0, BOARD_H, RULER_Z] },
+    ];
+  },
+
+  apply(stage, v, s) {
+    cancelRuns();
+    cancelMorph();
+    const R1 = pitchR(v.front), r1 = pitchR(v.rear);
+    const chainPart = stage.part('chain');
+    if (chainPart.userData.fresh || !st.R) { chainPart.userData.fresh = false; st.R = R1; st.r = r1; }
+    else if (st.R !== R1 || st.r !== r1) {
+      // The chain stretches or shrinks onto the new gear while the new gear drops in.
+      const R0 = st.R, r0 = st.r;
+      st.morph.push(stage.tween({ dur: 800, update: (e) => { st.R = R0 + (R1 - R0) * e; st.r = r0 + (r1 - r0) * e; pose(stage); } }));
+    }
+    // The flag moves to where one pedal turn now takes you; the little wheel rolls home.
+    const flag = stage.part('ruler').getObjectByName('flag');
+    const fx0 = flag.position.x, fx1 = RULER_X0 + s.dist * CM_PER_M;
+    if (Math.abs(fx1 - fx0) > 0.01) st.morph.push(stage.tween({ dur: 760, update: (e, k) => { flag.position.x = fx0 + (fx1 - fx0) * e; flag.position.y = Math.sin(Math.PI * k) * 3; } }));
+    if (st.tok > 0) {
+      const t0 = st.tok;
+      st.runs.push(stage.tween({ dur: 650, update: (e) => { st.tok = t0 * (1 - e); pose(stage); } }));
+    }
+    pose(stage);
+  },
+
+  action: {
+    label: () => 'Pedal one turn',
+    run(stage, v, s) {
+      if (st.running) return;
+      cancelRuns();
+      st.running = true;
+      const back = st.tok > 0.01 ? 600 : 0;
+      if (back) { const t0 = st.tok; st.runs.push(stage.tween({ dur: back, update: (e) => { st.tok = t0 * (1 - e); pose(stage); } })); }
+      stage.setCalloutText(4, turnsPill(0));
+      const c0 = st.crank, w0 = st.wheel, s0 = st.chainS;
+      st.runs.push(stage.tween({
+        delay: back, dur: PEDAL_MS, ease: 'inOut',
+        update: (e) => {
+          st.crank = c0 - TAU * e;                       // one turn of the pedals, clockwise seen from this side
+          st.wheel = w0 - TAU * s.turns * e;             // the wheel turns front ÷ rear times as far
+          st.chainS = s0 + v.front * PITCH * e;          // the chain moves one link per chainring tooth
+          st.tok = s.dist * e;
+          pose(stage);
+          stage.setCalloutText(4, turnsPill(s.turns * e));
+        },
+        done: () => { st.running = false; st.crank = c0; st.wheel %= TAU; st.chainS %= 1e4; pose(stage); stage.setCalloutText(4, turnsPill(s.turns)); },
+      }));
+    },
+  },
+
+  callouts: (v, s) => [
+    { anchor: 'chainring.top', title: 'Chainring', body: '', dx: 200, dy: -110 },
+    { anchor: 'chain.mid', title: 'Chain', body: '', dx: 50, dy: -205 },
+    { anchor: 'cog.top', title: 'Cog', body: '', dx: -70, dy: -240 },
+    { anchor: 'wheel.rim', title: 'Wheel', body: '', dx: -175, dy: 140 },
+    { anchor: 'wheel.top', pill: true, title: turnsPill(s.turns), dx: 6, dy: -16 },
+    { anchor: 'cranks.effort', pill: true, title: '', dx: 40, dy: 20 },
+    { anchor: 'ruler.top', pill: true, title: '', dx: 0, dy: -22 },
+  ],
+  readout: (v, s) => [
+    [0, 'Chainring', `${v.front} teeth. Turns once for every turn of the pedals.`],
+    [1, 'Chain', `Moves ${v.front} links past the cog on each turn of the pedals.`],
+    [2, 'Cog', `${v.rear} teeth, fixed to the wheel: ${v.front} ÷ ${v.rear} = ${fmt(s.turns)} turns.`],
+    [3, 'Wheel', `${WHEEL_AROUND} m around. ${fmt(s.turns)} turns move the bike ${fmt(s.dist)} m.`],
+    [4, turnsPill(s.turns)],
+    [5, `effort ×${fmt(s.effort)}`],
+    [6, `${fmt(s.dist)} m per turn`],
+  ],
+
+  sums: (v, s) => {
+    const maxD = (FRONT.at(-1) / REAR[0]) * WHEEL_AROUND, maxE = FRONT.at(-1) / REAR[0] / EASIEST_RATIO;
+    return `
+    <div class="eq">wheel turns = ${v.front} ÷ ${v.rear} = <b>${fmt(s.turns)}</b></div>
+    <div class="eq">distance = ${fmt(s.turns)} × ${WHEEL_AROUND} m = <b>${fmt(s.dist)} m</b></div>
+    <div class="eq">effort = ${fmt(s.turns)} ÷ ${fmt(EASIEST_RATIO)}<small> easiest</small> = <b>×${fmt(s.effort)}</b></div>
+    <div class="meters">
+      <div class="meter"><span>Distance</span><i style="--k:${(s.dist / maxD).toFixed(3)}"></i><b>${fmt(s.dist)} m</b></div>
+      <div class="meter"><span>Effort</span><i style="--k:${(s.effort / maxE).toFixed(3)}"></i><b>×${fmt(s.effort)}</b></div>
+    </div>`;
+  },
+
+  components: (v, s) => [
+    ['Chainring', `${v.front} teeth · 1 turn per pedal turn`],
+    ['Chain', `${v.front} links pass per pedal turn`],
+    ['Cog', `${v.rear} teeth · fixed to the wheel`],
+    ['Wheel', `${WHEEL_AROUND} m around · ${fmt(s.turns)} turns`],
+    ['Cranks and pedals', `${CRANK} cm arms (model)`],
+    ['Gear', `${v.front} : ${v.rear} = ${fmt(s.turns)}`],
+    ['Drawn larger', 'gears 1.5× life size'],
+    ['Left out', 'gear changer, friction'],
+    ['Same in every gear', 'the hill'],
+  ],
+
+  maths: (v, s) => `
+    <p>Each pedal turn moves ${v.front} teeth of chain.</p>
+    <div class="eq">${v.front} ÷ ${v.rear}<small> cog</small> = <b>${fmt(s.turns)}</b> wheel turns</div>
+    <div class="eq">${fmt(s.turns)} × ${WHEEL_AROUND} m = <b>${fmt(s.dist)} m</b></div>
+    <div class="eq">${fmt(s.turns)} ÷ ${fmt(EASIEST_RATIO)}<small> easiest</small> = <b>×${fmt(s.effort)}</b> effort</div>
+    <p class="note">The road holds the wheel back the same in every gear, so the push grows with the turns. Per metre it evens out: ×${fmt(s.effort)} ÷ ${fmt(s.dist)} m = ${fmt(s.perMetre)} in every gear.</p>
+    <table class="gears">
+      <thead><tr><th>teeth</th>${REAR.map((r) => `<th>${r}</th>`).join('')}</tr></thead>
+      <tbody>${FRONT.map((f) => `<tr><th>${f}</th>${REAR.map((r) => {
+        const t = f / r;
+        return `<td${f === v.front && r === v.rear ? ' class="is-on"' : ''}>${fmt(t * WHEEL_AROUND)} m<small>×${fmt(t / EASIEST_RATIO)}</small></td>`;
+      }).join('')}</tr>`).join('')}</tbody>
+    </table>
+    <p class="small">Metres per pedal turn and effort, all 12 gears.</p>`,
+};
+return { default: __default };
+})();
+__m["js/main.js"] = (() => {
+// Shell for "live bench" lessons: 3D stage, tabbed info panel, controls,
+// lesson strip. One scene per lesson; the learner changes values, not steps.
+//
+// Optional lesson hooks beyond params / solve / parts / apply (stage-3d.md §5):
+//   - a param with `rebuild: true` re-runs parts() and callouts() when it changes
+//     (for controls that add, remove or swap parts);
+//   - `action: { label(values, solved), run(stage, values, solved) }` draws one
+//     primary button under the controls (Lift, Run, Drop), also on the L key;
+//   - `sums(values, solved)` is shown live on the Overview tab;
+//   - `readout` may return one [index, title, body?] or a list of them;
+//   - `components(values, solved)` receives the solved numbers too.
+// window.bench exposes the state for scripted checks.
+
+const { createStage3D } = __m["js/engine/stage3d.js"];
+const { switchTheme, paintToggle, paintFavicon } = __m["js/theme.js"];
+
+const STORAGE = document.documentElement.dataset.storage || 'bench'; // prefix for everything saved in the browser
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(`${STORAGE}:${key}`)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`${STORAGE}:${key}`, JSON.stringify(value)); } catch { /* private mode */ } },
+};
+
+const SITE = { name: 'Bike Gears', tagline: 'Pedal · Turn · Travel' };
+const LESSONS = [
+  { id: 'gears', title: '1. Effort for speed', load: () => Promise.resolve(__m["js/lessons/gears.js"]) },
+  // Add lessons here. Parts that keep the same id (and key) between lessons
+  // stay on the bench and glide to their new place.
+];
+const TABS = ['Overview', 'Parts', 'Maths'];
+
+const app = document.getElementById('app');
+app.innerHTML = `
+  <header class="head">
+    <div class="brand"><b>${SITE.name}</b><span>${SITE.tagline}</span></div>
+    <div class="status" role="status"><span data-done>0</span> / ${LESSONS.length} lesson${LESSONS.length > 1 ? 's' : ''}</div>
+    <button class="theme-btn" data-theme-toggle></button>
+  </header>
+  <section class="stage" aria-label="3D model">
+    <div class="stage__host"></div>
+    <div class="viewbar" role="toolbar" aria-label="View">
+      <button data-view="left" aria-label="Turn left">↺</button><button data-view="right" aria-label="Turn right">↻</button>
+      <button data-view="out" aria-label="Zoom out">−</button><button data-view="in" aria-label="Zoom in">＋</button>
+      <button data-view="home" aria-label="Reset view">⌂</button>
+    </div>
+    <p class="hint">Drag to pan · Q / E to turn · Scroll to zoom</p>
+  </section>
+  <aside class="panel" aria-label="Lesson">
+    <div class="tabs" role="tablist">${TABS.map((t, i) => `<button role="tab" data-tab="${i}" aria-selected="${i === 0}">${t}</button>`).join('')}</div>
+    <div class="panel__body" aria-live="polite"></div>
+    <div class="controls"><h3>Try it</h3><div data-controls></div><button class="primary" data-action title="Shortcut: L" hidden></button></div>
+  </aside>
+  <nav class="strip" aria-label="Lessons">${LESSONS.map((l) => `<a href="#${l.id}" data-lesson="${l.id}">${l.title}</a>`).join('')}</nav>`;
+
+const $ = (s) => app.querySelector(s);
+
+// The model's ink line and shadow come from CSS tokens, so they follow the theme.
+function look() {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name) => css.getPropertyValue(name).trim();
+  return { ink: token('--ink3d'), shadow: token('--shadow3d'), shadowOpacity: +token('--shadow3d-strength') };
+}
+const stage = createStage3D($('.stage__host'), look());
+paintToggle($('[data-theme-toggle]'));
+paintFavicon();
+let lesson, values, solved, tab = 0;
+
+function tabHtml() {
+  return [
+    () => `<h2>${lesson.heading}</h2><p class="lede">${lesson.lede}</p>${lesson.sums ? `<div class="sums">${lesson.sums(values, solved)}</div>` : ''}<ul class="features">${lesson.features.map(([i, t]) => `<li><i>${i}</i><span>${t}</span></li>`).join('')}</ul>`,
+    () => `<h2>Parts</h2><dl class="parts">${lesson.components(values, solved).map(([n, d]) => `<div><dt>${n}</dt><dd>${d}</dd></div>`).join('')}</dl>`,
+    () => `<h2>The maths</h2>${lesson.maths(values, solved)}`,
+  ][tab]();
+}
+
+/** fade: a short cross-fade for a tab or lesson change; live number updates swap in place. */
+function renderTab(fade = true) {
+  const body = $('.panel__body');
+  if (!fade) { body.innerHTML = tabHtml(); return; }
+  body.classList.add('is-out'); // short fade so content swaps do not flash
+  setTimeout(() => { body.innerHTML = tabHtml(); body.classList.remove('is-out'); }, 120);
+}
+
+function renderControls() {
+  $('[data-controls]').innerHTML = lesson.params.map((p) => p.type === 'choice'
+    ? `<div class="control"><label>${p.label}</label><div class="seg" role="group" aria-label="${p.label}">${p.options.map((o) => `<button data-param="${p.key}" data-value="${o}" aria-pressed="${values[p.key] === o}">${o}${p.unit ? ` ${p.unit}` : ''}</button>`).join('')}</div></div>`
+    : `<div class="control"><label for="p-${p.key}">${p.label}<output>${values[p.key]} ${p.unit || ''}</output></label><input id="p-${p.key}" type="range" data-param="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${values[p.key]}"></div>`).join('');
+  renderAction();
+}
+
+function renderAction() {
+  const btn = $('[data-action]');
+  btn.hidden = !lesson.action;
+  if (lesson.action) btn.textContent = lesson.action.label(values, solved);
+}
+
+/** One place where state turns into scene, readouts and text. */
+function update({ structural = false, rebuild = false } = {}) {
+  solved = lesson.solve(values);
+  if (structural || rebuild) stage.setParts(lesson.parts(values));
+  lesson.apply(stage, values, solved);
+  // Callouts are rebuilt when the lesson opens. On a rebuild they stay in place
+  // (their anchors follow the swapped parts by id) unless the lesson has no
+  // readout to refresh their text. The readout also fills them on first open.
+  if (structural || (rebuild && !lesson.readout)) stage.setCallouts(lesson.callouts(values, solved));
+  if (lesson.readout) {
+    const r = lesson.readout(values, solved);
+    for (const item of Array.isArray(r[0]) ? r : [r]) stage.setCalloutText(...item);
+  }
+  renderTab(structural);
+  renderAction();
+  if (!structural) markDone(lesson.id); // a lesson counts once the learner has changed something
+}
+
+function markDone(id) {
+  const done = store.get('done', []);
+  if (id && !done.includes(id)) { done.push(id); store.set('done', done); }
+  $('[data-done]').textContent = done.length;
+}
+markDone();
+
+function setParam(key, value) {
+  if (values[key] === value) return;
+  values[key] = value;
+  renderControls();
+  update({ rebuild: !!lesson.params.find((x) => x.key === key)?.rebuild });
+}
+
+function runAction() {
+  if (!lesson?.action) return;
+  lesson.action.run(stage, values, solved);
+  renderAction();
+  markDone(lesson.id);
+}
+
+async function open(id) {
+  const entry = LESSONS.find((l) => l.id === id) || LESSONS[0];
+  lesson = (await entry.load()).default;
+  values = Object.fromEntries(lesson.params.map((p) => [p.key, p.value]));
+  document.title = `${lesson.title} · ${SITE.name}`;
+  app.querySelectorAll('[data-lesson]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.lesson === lesson.id));
+  renderControls();
+  update({ structural: true });
+  stage.home(lesson.view);
+}
+
+app.addEventListener('click', (e) => {
+  const themeBtn = e.target.closest('[data-theme-toggle]');
+  if (themeBtn) return store.set('theme', switchTheme(themeBtn, { onApply: () => stage.setLook(look()) }));
+  const t = e.target.closest('[data-tab]');
+  if (t) { tab = +t.dataset.tab; app.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b === t)); return renderTab(); }
+  const p = e.target.closest('button[data-param]');
+  if (p) return setParam(p.dataset.param, +p.dataset.value);
+  if (e.target.closest('[data-action]')) return runAction();
+  const v = e.target.closest('[data-view]')?.dataset.view;
+  if (v) ({ left: () => stage.turn(-1), right: () => stage.turn(1), in: () => stage.zoomBy(1.3), out: () => stage.zoomBy(1 / 1.3), home: () => stage.home(lesson.view) })[v]();
+});
+app.addEventListener('input', (e) => {
+  const p = e.target.closest('input[data-param]');
+  if (!p) return;
+  values[p.dataset.param] = +p.value;
+  p.previousElementSibling.querySelector('output').textContent = `${p.value} ${lesson.params.find((x) => x.key === p.dataset.param).unit || ''}`;
+  update({ rebuild: !!lesson.params.find((x) => x.key === p.dataset.param)?.rebuild });
+});
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'q' || e.key === 'Q') stage.turn(-1);
+  if (e.key === 'e' || e.key === 'E') stage.turn(1);
+  if (e.key === 'l' || e.key === 'L') runAction();
+});
+// The stage re-renders on resize but keeps its zoom, so a window made much
+// narrower (or a phone turned) would crop the model. Re-frame after a big change.
+let framedW = 0, reframe = 0;
+new ResizeObserver(([entry]) => {
+  const w = entry.contentRect.width;
+  if (!framedW) { framedW = w; return; }
+  if (!lesson || Math.abs(w - framedW) / framedW < 0.15) return;
+  clearTimeout(reframe);
+  reframe = setTimeout(() => { framedW = w; stage.home(lesson.view); }, 250);
+}).observe($('.stage__host'));
+addEventListener('hashchange', () => open(location.hash.slice(1)));
+open(location.hash.slice(1));
+
+// For scripted checks in the browser console.
+window.bench = {
+  stage,
+  get lesson() { return lesson; },
+  get values() { return { ...values }; },
+  get solved() { return { ...solved }; },
+  set: setParam,
+  act: runAction,
+};
+return {  };
+})();
+</script>
+</body>
+</html>
