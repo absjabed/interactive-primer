@@ -1,0 +1,168 @@
+/* "Bench" shell for 3D lessons. Tokens at the top; change them to reskin. */
+
+:root {
+  --bg: #f4ecdc;
+  --card: #f9f3e7;
+  --line: #cfc2ad;
+  --line-soft: #e2d8c8;
+  --ink: #18213d;      /* headings, strokes */
+  --text: #4f535b;     /* body */
+  --muted: #7a7469;
+  --accent: #1aa3a1;   /* focus, selection, progress: the only action colour */
+  --accent-ink: #127a78;
+  --grid: #e4d8c3;
+  --glow: #fbf6ec;     /* lighter centre of the stage backdrop */
+  --glass: #faf4e9f2;  /* callout cards over the model */
+  --well: #f8f0e3;     /* inset boxes such as equations */
+  --on-ink: #fdf9f1;   /* text on an ink-filled pill or button */
+  --on-accent: #ffffff; /* text on the accent-filled action button */
+  /* Read by main.js and handed to the 3D stage, so the model follows the theme. */
+  --ink3d: #141a2c;
+  --shadow3d: #7a5532;
+  --shadow3d-strength: 0.3;
+  --sans: "Barlow", system-ui, sans-serif;
+  --cond: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: light;
+}
+
+/* Dark: the floor and chrome go dark and the model keeps its colours. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11141b;
+  --card: #181c25;
+  --line: #333a49;
+  --line-soft: #252b37;
+  --ink: #eef0f5;
+  --text: #b8bfcc;
+  --muted: #8690a2;
+  --accent: #35c2bf;
+  --accent-ink: #62d8d4;
+  --grid: #1d232e;
+  --glow: #1a1f29;
+  --glass: #1c212cf2;
+  --well: #141821;
+  --on-ink: #11141b;
+  --on-accent: #0b1d1d;
+  --ink3d: #0b0e15;
+  --shadow3d: #000000;
+  --shadow3d-strength: 0.42;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 16px/1.4 var(--sans); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2, h3, .brand b, .tabs button, .strip a, .control label, .callout h3 { font-family: var(--cond); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); }
+
+.bench {
+  display: grid; height: 100vh; gap: 14px; padding: 16px;
+  grid-template: "head head" auto "stage panel" minmax(0, 1fr) "strip panel" auto / minmax(0, 1fr) clamp(320px, 28vw, 440px);
+}
+.head { grid-area: head; display: flex; align-items: center; gap: 10px; }
+.head .brand { margin-right: auto; }
+.theme-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.theme-btn:hover { border-color: var(--muted); }
+.theme-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s var(--ease-pop); }
+.theme-btn:hover svg { transform: rotate(-18deg); }
+
+/* ---------- Theme change ----------
+   js/theme.js opens the new theme as a circle growing out of the toggle. The
+   browser's default cross-fade is switched off so only that reveal plays.
+   Without the View Transitions API, colours ease across instead (.is-theming). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-theming, .is-theming *, .is-theming *::before, .is-theming *::after {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease, stroke 0.45s ease, box-shadow 0.45s ease !important;
+}
+.brand b { display: block; font-size: 32px; font-weight: 700; letter-spacing: 0.13em; line-height: 1; }
+.brand span { font: 600 13px var(--cond); letter-spacing: 0.17em; text-transform: uppercase; color: var(--muted); }
+.status { font: 600 15px var(--mono); padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); }
+
+/* ---------- Stage ---------- */
+.stage {
+  grid-area: stage; position: relative; overflow: hidden; border: 1.5px solid var(--line); border-radius: 16px;
+  /* graph paper under the transparent canvas */
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse at 50% 40%, var(--glow), var(--bg));
+}
+.stage__host, .stage__host canvas, .leaders, .callouts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage__host canvas { touch-action: none; cursor: grab; }
+.leaders, .callouts { pointer-events: none; }
+.leaders path { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 4; }
+.leaders circle { fill: var(--card); stroke: var(--accent); stroke-width: 2.5; }
+.callout, .readout { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.45s, scale 0.55s var(--ease); scale: 0.97; }
+.callout.is-in, .readout.is-in { opacity: 1; scale: 1; }
+.leaders { transition: opacity 0.3s; }
+.is-away .callout { opacity: 0; transition-delay: 0s !important; }
+.is-away .leaders { opacity: 0; }
+.callout { width: 200px; padding: 10px 12px; background: var(--glass); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 10px 22px -16px #3c2d1499; }
+.callout h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+.callout p { margin: 0; font-size: 14px; line-height: 18px; }
+.readout { padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 13px var(--mono); white-space: nowrap; }
+.viewbar { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: flex; gap: 2px; padding: 3px; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; }
+.viewbar button { width: 34px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--ink); }
+.viewbar button:hover { background: var(--line-soft); }
+.hint { position: absolute; left: 50%; bottom: 54px; translate: -50% 0; margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font: 600 12px var(--cond); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* ---------- Panel ---------- */
+.panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; }
+.tabs { display: flex; gap: 26px; padding: 14px 18px 0; border-bottom: 1.5px solid var(--line-soft); }
+.tabs button { padding: 0 0 10px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 16px; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.panel__body { flex: 1; overflow-y: auto; padding: 16px 18px; transition: opacity 0.12s, translate 0.12s; }
+.panel__body.is-out { opacity: 0; translate: 0 6px; }
+.panel__body h2 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
+.lede { font-size: 17px; line-height: 23px; }
+.features { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.features li { display: flex; align-items: center; gap: 12px; }
+.features i { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 1.5px solid var(--line); border-radius: 10px; font-style: normal; color: var(--ink); }
+.parts { margin: 10px 0 0; }
+.parts div { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1.5px solid var(--line-soft); }
+.parts dt { font-weight: 600; color: var(--ink); }
+.parts dd { margin: 0; font-family: var(--mono); font-size: 14px; }
+.eq { margin: 8px 0; padding: 9px 12px; border: 1.5px solid var(--line-soft); border-radius: 10px; background: var(--well); font: 500 15px var(--mono); color: var(--ink); }
+.eq b { color: var(--accent-ink); }
+.note { padding-left: 10px; border-left: 3px solid var(--accent); color: var(--ink); }
+.controls { padding: 14px 18px 16px; border-top: 1.5px solid var(--line-soft); background: color-mix(in oklab, var(--accent) 7%, var(--card)); border-radius: 0 0 14px 14px; }
+.controls h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+.control { margin-top: 10px; }
+.control label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+.control output { font: 600 13px var(--mono); color: var(--accent-ink); text-transform: none; letter-spacing: 0; }
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; padding: 7px 0; border: 0; border-right: 1.5px solid var(--line); background: var(--card); font: 600 14px var(--mono); }
+.seg button:last-child { border-right: 0; }
+.seg button { transition: background-color 0.2s, color 0.2s; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.primary { width: 100%; height: 40px; margin-top: 14px; border: 0; border-radius: 10px; background: var(--accent-ink); color: var(--on-accent); font: 700 16px var(--cond); letter-spacing: 0.06em; text-transform: uppercase; transition: filter 0.2s, translate 0.15s; }
+.primary:hover { filter: brightness(1.08); }
+.primary:active { translate: 0 1px; }
+.sums { margin: 12px 0 4px; }
+.sums .eq { margin: 6px 0; }
+.sums .note { margin: 10px 0 0; }
+.panel__body h3 { margin: 16px 0 4px; font-size: 16px; font-weight: 700; }
+.small { font-size: 14px; line-height: 19px; color: var(--muted); }
+.features li span b { color: var(--ink); }
+
+/* ---------- Lesson strip ---------- */
+.strip { grid-area: strip; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.strip a { flex: 0 0 196px; height: 74px; display: flex; align-items: center; padding: 0 16px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; font-size: 15px; font-weight: 600; text-decoration: none; transition: border-color 0.2s, translate 0.25s var(--ease); }
+.strip a:hover { translate: 0 -2px; }
+.strip a[aria-current] { border: 2px solid var(--accent-ink); }
+
+/* ---------- Compact: stage on top, everything else scrolls ---------- */
+@media (max-width: 899px), (max-aspect-ratio: 19/20) {
+  .bench { height: auto; min-height: 100dvh; grid-template: "head" auto "stage" clamp(280px, 48dvh, 640px) "strip" auto "panel" auto / minmax(0, 1fr); }
+  /* Keep the model in view while the panel scrolls, so actions and controls are seen working. */
+  .stage { position: sticky; top: 8px; z-index: 3; box-shadow: 0 10px 24px -18px #0006; }
+  .callout, .leaders { display: none; } /* cards do not fit; keep only the readout pill (and drop the cards' leader lines with them) */
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

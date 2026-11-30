@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "interactive-primer",
+  "description": "Build interactive visual lessons and click-through presentations: one picture that changes as you go.",
+  "owner": {
+    "name": "absjabed",
+    "url": "https://github.com/absjabed"
+  },
+  "plugins": [
+    {
+      "name": "interactive-primer",
+      "description": "Interactive visual lessons, 3D hands-on lessons and animated HTML presentations, each delivered as a single HTML file.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

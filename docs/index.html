@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Interactive Primer</title>
+  <meta name="description" content="A Claude Code skill that builds interactive visual lessons and click-through presentations: one picture that changes as you go. Examples you can open in the browser." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='%231f8f84'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem('ip-gallery:theme'); } catch (e) {}
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --page: #f5f2ea; --paper: #fbfaf6; --sunk: #ece8de; --line: #ddd8cb; --line-strong: #c9c3b4;
+      --ink: #22252b; --ink-2: #40444d; --ink-3: #6f737c;
+      --accent: #1f8f84; --accent-ink: #176b63; --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--paper));
+      --code-bg: #262830; --code-fg: #e8e6e0;
+      --shadow: 0 1px 0 #ffffffbf inset, 0 1px 2px #4a3a280a, 0 10px 24px -14px #4a3a2833;
+      --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+      --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --page: #0c0d10; --paper: #16171b; --sunk: #202228; --line: #2a2c33; --line-strong: #3c3f47;
+      --ink: #f1efe9; --ink-2: #c7c4bd; --ink-3: #8f8d87;
+      --accent: #35b5a8; --accent-ink: #6fd3c8; --accent-soft: color-mix(in oklab, var(--accent) 16%, var(--paper));
+      --code-bg: #101114;
+      --shadow: 0 1px 0 #ffffff09 inset, 0 12px 28px -16px #000000c0;
+      color-scheme: dark;
+    }
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .wrap { width: min(1180px, 100% - 32px); margin-inline: auto; }
+
+    /* ---------- Top bar ---------- */
+    .top { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--page) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    .top .wrap { display: flex; align-items: center; gap: 18px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 780; letter-spacing: -0.03em; font-size: 18px; text-decoration: none; }
+    .brand svg { width: 22px; height: 22px; }
+    .brand mark { background: var(--accent-soft); color: var(--accent-ink); padding: 1px 7px; border-radius: 7px; }
+    .top nav { display: flex; gap: 4px; margin-left: auto; }
+    .top nav a { padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); text-decoration: none; transition: background-color 0.15s; }
+    .top nav a:hover { background: var(--sunk); }
+    .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: var(--paper); color: var(--ink); cursor: pointer; }
+    .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .icon-btn:hover svg { transform: rotate(-18deg); }
+
+    /* ---------- Hero ---------- */
+    .hero { padding: clamp(48px, 9vw, 104px) 0 clamp(36px, 6vw, 64px); }
+    .eyebrow { margin: 0 0 14px; font-size: 12.5px; font-weight: 720; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); }
+    .hero h1 { margin: 0; max-width: 17ch; font-size: clamp(38px, 6vw, 72px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 800; text-wrap: balance; }
+    .hero p.lede { margin: 20px 0 0; max-width: 56ch; font-size: clamp(17px, 1.6vw, 20px); color: var(--ink-2); text-wrap: pretty; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--paper); font-weight: 650; text-decoration: none; transition: translate 0.2s var(--ease), background-color 0.15s; }
+    .btn:hover { translate: 0 -1px; }
+    .btn--primary { background: var(--accent); border-color: transparent; color: #fff; }
+    :root[data-theme="dark"] .btn--primary { color: #0c1513; }
+
+    /* ---------- Kinds ---------- */
+    .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .kind { padding: 20px 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+    .kind b { display: block; font-size: 17px; letter-spacing: -0.02em; }
+    .kind p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; }
+    .kind small { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-3); }
+
+    /* ---------- Sections ---------- */
+    section { padding: clamp(36px, 6vw, 64px) 0; }
+    h2 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.035em; line-height: 1.1; }
+    .sub { margin: 0 0 26px; max-width: 64ch; color: var(--ink-2); }
+
+    /* ---------- Gallery ---------- */
+    .group-title { margin: 30px 0 12px; font-size: 12.5px; font-weight: 720; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+    .card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: var(--shadow); text-decoration: none; transition: translate 0.3s var(--ease), box-shadow 0.3s var(--ease), border-color 0.2s; }
+    .card:hover { translate: 0 -3px; border-color: var(--line-strong); box-shadow: var(--shadow), 0 22px 40px -26px #4a3a2866; }
+    .card__shot { aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--sunk); }
+    .card__shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; transition: scale 0.6s var(--ease); }
+    .card:hover .card__shot img { scale: 1.025; }
+    .card__body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 16px 18px 18px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+    .chip--quiet { background: var(--sunk); color: var(--ink-3); }
+    .card h3 { margin: 2px 0 0; font-size: 20px; letter-spacing: -0.025em; }
+    .card p { margin: 0; color: var(--ink-2); font-size: 15px; }
+    .prompt { margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--sunk); font: 500 12.5px/1.5 var(--mono); color: var(--ink-2); white-space: pre-wrap; }
+    .prompt::before { content: "Asked for"; display: block; margin-bottom: 4px; font: 700 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+    .open { margin-top: 4px; font-size: 14px; font-weight: 650; color: var(--accent-ink); }
+
+    /* ---------- Install ---------- */
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .panel { padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+    .panel h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.02em; }
+    .panel p { margin: 0 0 12px; color: var(--ink-2); font-size: 15px; }
+    .code { position: relative; margin: 10px 0 0; padding: 42px 16px 14px; border-radius: 12px; background: var(--code-bg); color: var(--code-fg); font: 500 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } /* long commands wrap; the Copy button gets its own row */
+    .copy { position: absolute; top: 8px; right: 8px; height: 28px; padding: 0 10px; border: 1px solid #ffffff2e; border-radius: 8px; background: #ffffff12; color: var(--code-fg); font: 600 12px var(--sans); cursor: pointer; }
+    .copy:hover { background: #ffffff24; }
+    .note { margin-top: 12px; font-size: 13.5px; color: var(--ink-3); }
+
+    footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 14px; }
+    footer p { margin: 4px 0; }
+
+    @media (max-width: 640px) {
+      .top nav a:not(.keep) { display: none; }
+      .grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Interactive Primer, top of page">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z" fill="var(--accent)"/></svg>
+        Interactive <mark>Primer</mark>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#examples" class="keep">Examples</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/absjabed/interactive-primer">GitHub</a>
+      </nav>
+      <button class="icon-btn" data-theme-toggle></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <p class="eyebrow">A skill for Claude Code</p>
+      <h1>Explain anything with one picture that changes as you go.</h1>
+      <p class="lede">Say what you want to teach and who it is for. Claude builds an interactive lesson or a click-through presentation: soft, animated diagrams, short text beside them, and every number in step. Each result is a single HTML file you can open, send or put online.</p>
+      <div class="actions">
+        <a class="btn btn--primary" href="#examples">See the examples</a>
+        <a class="btn" href="#install">Install the skill</a>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="kinds">
+        <div class="kind"><b>Boxes and arrows</b><p>For things that pass something along: requests, messages, orders, approvals. Dots travel the arrows; boxes light up step by step.</p><small>Lesson or presentation</small></div>
+        <div class="kind"><b>Items on a platform</b><p>For things being sorted, searched, stacked or counted. Blocks hop, lift and change colour, with code or a table beside them.</p><small>Lesson</small></div>
+        <div class="kind"><b>A 3D object</b><p>For things whose shape is the point. Turn the model, change the controls, and watch the numbers and the parts move together.</p><small>Hands-on lesson</small></div>
+      </div>
+    </div>
+
+    <section id="examples">
+      <div class="wrap">
+        <h2>Examples</h2>
+        <p class="sub">Every example is one HTML file. Use the arrow keys to step, the moon button for dark mode, and in presentations press O for all slides and N for speaker notes.</p>
+
+        <p class="group-title">Built by the skill from a plain request</p>
+        <div class="grid" data-group="built"></div>
+
+        <p class="group-title">Starter examples that ship with the skill</p>
+        <div class="grid" data-group="starter"></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <h2>Install</h2>
+        <p class="sub">The skill works in Claude Code. Install it once; then ask for a lesson or a presentation in your own words.</p>
+        <div class="steps-grid">
+          <div class="panel">
+            <h3>As a plugin</h3>
+            <p>Run these in Claude Code. Updates arrive with <code>/plugin marketplace update</code>.</p>
+            <div class="code">/plugin marketplace add absjabed/interactive-primer
+/plugin install interactive-primer@interactive-primer</div>
+          </div>
+          <div class="panel">
+            <h3>By hand</h3>
+            <p>Copy the skill folder into your personal skills folder.</p>
+            <div class="code">git clone https://github.com/absjabed/interactive-primer
+cp -r interactive-primer/skills/interactive-primer ~/.claude/skills/</div>
+            <p class="note">Use one method, not both, or the skill appears twice.</p>
+          </div>
+          <div class="panel">
+            <h3>Then ask</h3>
+            <p>Four lines are enough. Claude picks the kind of picture and tells you what it assumed.</p>
+            <div class="code">Use the interactive-primer skill.
+Teach: how a CDN makes a far-away website fast.
+For: people who know what a web server is.
+One lesson. Put it in ./cdn-primer</div>
+            <p class="note">More prompts, including presentations and 3D: <a href="https://github.com/absjabed/interactive-primer/blob/main/guides/06-example-prompts.md">example prompts</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Inspired by the visual teaching style of the <a href="https://dilum.dev/primers">Primers</a> by Dilum Sanjaya. All code, lessons and artwork here are original.</p>
+      <p><a href="https://github.com/absjabed/interactive-primer">Source on GitHub</a></p>
+    </div>
+  </footer>
+
+  <script>
+    const EXAMPLES = [
+      { group: 'built', file: 'hash-tables', title: 'Hash Tables', kinds: ['Lesson', 'Items on a platform'],
+        text: 'Nine steps from a slow scan to a one-look find, collisions and chains. Pseudocode lights up beside the picture.',
+        prompt: 'Teach: how a hash table finds things fast, and what happens when two keys land in the same slot.\nFor: first-year CS students.\nOne lesson.' },
+      { group: 'built', file: 'email-basics', title: 'Email Basics', kinds: ['Two lessons', 'Boxes and arrows'],
+        text: 'How an email reaches an inbox, then why some land in spam: three checks add up warning points against a spam line.',
+        prompt: 'Teach: how an email gets from my outbox to a friend’s inbox, and why some emails end up in spam.\nFor: office staff, no technical background.\nTwo lessons.' },
+      { group: 'built', file: 'share-the-load', title: 'Share the Load', kinds: ['3D hands-on', 'A 3D object'],
+        text: 'A pulley frame you can turn. Choose 1–4 rope sections and the load, press Lift, and watch the effort and rope length change.',
+        prompt: 'Teach: how a pulley system reduces the effort needed to lift a load.\nControls: rope sections (1–4), load (6, 12, 18 kg). A Lift button.' },
+      { group: 'built', file: 'please-try-again', title: 'Please Try Again', kinds: ['Presentation', '9 slides'],
+        text: 'A five-minute talk for a sales team on why an app says “please try again” during promotions, and what engineering does about it.',
+        prompt: 'I have 5 minutes in a sales meeting to explain why our app sometimes shows “please try again” during big promotions. Something I can click through.' },
+      { group: 'built', file: 'why-a-cache', title: 'Why a Cache', kinds: ['Presentation', '10 slides'],
+        text: 'An eight-minute case for adding a cache, for product managers, in a brand blue, with one big number per slide and speaker notes.',
+        prompt: 'The talk: why we are adding a cache in front of the product database.\nFor: our product managers.\nBrand blue #2f6fed. Light and dark.' },
+      { group: 'starter', file: 'primer-lab', title: 'Primer Lab', kinds: ['Two lessons'],
+        text: 'Binary search on a row of blocks, and caching as boxes and arrows with requests running between them.' },
+      { group: 'starter', file: 'surviving-the-spike', title: 'Surviving the Spike', kinds: ['Presentation', '11 slides'],
+        text: 'What a queue does when everyone arrives at once. The picture stays up for the whole section and changes on each click.' },
+      { group: 'starter', file: 'lever-bench', title: 'The Lever', kinds: ['3D hands-on'],
+        text: 'Move the weights along a beam and watch the turning effects balance, with the maths updating live.' },
+    ];
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    for (const grid of document.querySelectorAll('[data-group]')) {
+      grid.innerHTML = EXAMPLES.filter((e) => e.group === grid.dataset.group).map((e) => `
+        <a class="card" href="examples/${e.file}.html">
+          <div class="card__shot"><img src="previews/${e.file}.jpg" alt="Screenshot of ${esc(e.title)}" loading="lazy" width="1440" height="900"></div>
+          <div class="card__body">
+            <div class="chips">${e.kinds.map((k, i) => `<span class="chip ${i ? 'chip--quiet' : ''}">${esc(k)}</span>`).join('')}</div>
+            <h3>${esc(e.title)}</h3>
+            <p>${esc(e.text)}</p>
+            ${e.prompt ? `<div class="prompt">${esc(e.prompt)}</div>` : ''}
+            <span class="open">Open →</span>
+          </div>
+        </a>`).join('');
+    }
+
+    // Copy buttons on code blocks
+    for (const block of document.querySelectorAll('.code')) {
+      const text = block.textContent;
+      const b = document.createElement('button');
+      b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy';
+      b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
+        setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+      });
+      block.append(b);
+    }
+
+    // Theme: the new theme opens as a circle from the button; cross-fade fallback.
+    const ICON = {
+      moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+      sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+    };
+    const root = document.documentElement, btn = document.querySelector('[data-theme-toggle]');
+    const paint = () => { const d = root.dataset.theme === 'dark'; btn.innerHTML = d ? ICON.sun : ICON.moon; btn.setAttribute('aria-label', d ? 'Switch to the light theme' : 'Switch to the dark theme'); };
+    paint();
+    btn.addEventListener('click', () => {
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      const apply = () => { root.dataset.theme = next; paint(); };
+      try { localStorage.setItem('ip-gallery:theme', next); } catch (e) {}
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+      const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      document.startViewTransition(apply).ready.then(() => root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+        { duration: 620, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+    });
+  </script>
+</body>
+</html>
