@@ -13,6 +13,7 @@ You describe what to teach and who it is for. The skill picks the picture from t
 | Your subject is about | You get |
 |---|---|
 | things that pass something along (requests, messages, orders, approvals) | labelled boxes joined by arrows, with dots travelling along them |
+| a real thing, or a flow through one (a heart, a plant, a machine, a building) | a realistic drawing of it, at textbook-illustration level, with any flow on its real routes. The skill asks for reference pictures if you have them |
 | items being sorted, searched, stacked or counted | a row, stack or grid of blocks on a platform, with code or a table beside it |
 | an object whose shape is the point | a 3D model you can turn, with controls that change it while the numbers update |
 

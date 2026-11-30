@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "interactive-primer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Build interactive visual lessons and click-through presentations in which one picture stays on screen and changes as you go: soft animated diagrams, 3D hands-on models, light and dark themes, packed into a single HTML file.",
   "author": {
     "name": "absjabed",

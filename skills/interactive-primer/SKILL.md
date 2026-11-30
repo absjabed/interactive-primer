@@ -25,7 +25,7 @@ Work in this order. Each stage has a reference file; read it when you reach that
 
 ### 1. Get the brief
 
-Read `references/content-brief.md` (§5.7 is a fill-in template, with a short form for a single lesson). You need: subject and audience, an outline, and one lesson's worth of real content. If the user asks how to brief you, or what a good request looks like, show them `references/example-prompts.md`. If the user gave only a topic, draft the missing parts yourself, state your assumptions in a few lines, and continue; ask a question only when the choice would change the whole build (subject scope, 2D versus 3D, their brand).
+Read `references/content-brief.md` (§5.7 is a fill-in template, with a short form for a single lesson). You need: subject and audience, an outline, and one lesson's worth of real content. If the user asks how to brief you, or what a good request looks like, show them `references/example-prompts.md`. If the user gave only a topic, draft the missing parts yourself, state your assumptions in a few lines, and continue; ask a question only when the choice would change the whole build (subject scope, 2D versus 3D, their brand), plus the one question about reference pictures when the subject is a real thing (see step 2).
 
 **No numbers given:** use round example figures in named constants, say so on screen in one short line (under the table or the big number), and list them in your report. **Content only the user knows** (their team's plan, their prices, a promise or a date): write your best guess, mark it as a guess in the report and in any speaker notes, and keep invented dates and commitments off the screen. A presentation is said aloud to a room, so flag its guesses more strongly than a lesson's.
 
@@ -46,11 +46,18 @@ Read `references/design-approach.md`.
 
 | The subject is about | Picture | Build |
 |---|---|---|
-| things that pass something between them (requests, messages, orders, money, approvals) | labelled blocks joined by arrows, dots travelling along the arrows | 2D walkthrough, declarative diagram |
+| things that pass something between abstract parties (requests between servers, orders between departments, money between accounts, approvals) | labelled blocks joined by arrows, dots travelling along the arrows | 2D walkthrough, declarative diagram |
+| anything with a real, recognisable form, or a flow through one (blood through the body, water through a plant or a house, air through an engine, people through a building, how an eye or a volcano works) | a realistic drawing of that form, with any flow travelling along its real routes (vessels, pipes, corridors); the view zooms in for detail | 2D walkthrough with custom-drawn parts and curved paths, or 3D when turning it helps |
 | items being ordered, searched, stacked, grouped or counted | a row, stack, tree or grid of blocks on a platform, one lifted and tinted | 2D walkthrough, scene builder |
 | an object whose shape or position is the explanation, with values to change | a 3D model on a workbench with labels and controls | 3D live bench |
 | a physical job done in stages (assemble, wire, tie, repair) | a 3D model built up stage by stage | 3D procedure |
 | a talk, pitch or briefing someone will present | full-window slides: big headline, one number, the picture changing on each click | presentation (`deck.html`), with a picture from the first two rows |
+
+**Realistic first; boxes last.** Before choosing a picture, ask: does this subject, or anything in it, have a real form people would recognise (a body, an organ, an animal, a plant, a machine, a tool, a vehicle, a building, a room, a landscape, a planet)? If yes, draw that form, realistically: correct proportions, correct positions, correct structure, at the level of a good textbook or encyclopedia illustration, in clean outlined shapes with shading where it helps. Run any flow along its real routes (vessels, pipes, roads, corridors). Boxes and blocks are only for things with no form of their own (a server, a department, a bank account, a number in a list). Never turn organs, rooms, people or machine parts into labelled boxes, and never draw a cartoon or toy version of a real thing: simplified means fewer details, not wrong shapes. A mixed subject gets both: real things drawn as themselves, abstract parties as boxes.
+
+**Ask for reference pictures.** When the picture will show a real thing, look first for images the user already gave (attached to the request, or in the folder they named). If there are none, ask once, in plain words, before you draw: "Do you have a picture or diagram of this that shows the look you want? If not, I'll draw it from what I know." If nobody can answer (an unattended run), go on without, and say in your report that you drew from your own knowledge and that a reference picture would improve it. Use references to set the level of realism, the layout and the anatomy or mechanics. Draw your own version in code: do not trace, embed or link them, and do not reuse their labels, logos or wording unless the user says the images are theirs to use. Check every label and fact against what you know; reference images are often wrong in their text.
+
+**Check the likeness.** Screenshot the drawn subject and compare it critically with the references, or with a typical textbook figure of it: proportions, positions, left and right, what connects to what. Redraw what looks schematic, toy-like or odd before writing the lesson around it. The engine references show how to add custom parts and paths.
 
 Say it in one plain sentence ("I'll draw this as boxes and arrows with requests moving between them, and you step through it with Next"). Do not use the internal names (walkthrough, bench, declarative diagram, or the names of the reference sites) in anything the user reads: questions, plans, reports.
 
@@ -136,7 +143,8 @@ Fix what you find, then report what you built, what you assumed, and anything le
 ## Rules worth keeping
 
 - **No framework, no animation library.** The shell is template strings and delegated events; the stage owns its own `requestAnimationFrame` loop. This keeps the output small and the moving parts few. Add three.js only for 3D.
-- **Everything procedural.** No image or model files for the scene; text on objects is drawn to a canvas. It stays themeable and reviewable.
+- **Everything procedural.** No image or model files for the scene; text on objects is drawn to a canvas. It stays themeable and reviewable. Realism comes from drawing well in code (accurate outlines, gradients for round and muscular forms, real branching), not from pasting pictures in.
+- **Realistic before schematic.** Anything with a real form is drawn as that form, to textbook-illustration standard, with reference pictures asked for when it matters. Boxes are for abstractions only.
 - **Closed-form over simulation.** Give each lesson a small `solve()` or scripted behaviour whose result is known to be right, and derive every displayed number and any code listing from the same parameters.
 - **Honest scope.** Show unbuilt sections only if they say so when clicked. Say in the UI what the model simplifies.
 - **Original work.** The reference sites are for learning the method. Give each build its own subject treatment, text, artwork and skin; do not reproduce their lessons, illustrations or branding. The starters' own examples (binary search, caching, a queue under a sale spike, a lever) are demonstrations: a request on the same topic still gets its own cast, text and layout.

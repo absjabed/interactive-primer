@@ -20,6 +20,7 @@ There is **one** skill, `interactive-primer`. It holds both templates and choose
 | If your subject is about… | Examples | The picture you get |
 |---|---|---|
 | **things that pass something between them** | a request going through servers, an order going through departments, a message through a network, money through accounts | labelled blocks joined by arrows, with dots travelling along the arrows; blocks appear, light up and grey out step by step |
+| **a real thing, or a flow through one** | blood through the heart and lungs, water through a plant, how an eye works, people through a building | a realistic drawing of that thing, at textbook-illustration level, with any flow travelling along its real routes; never boxes or cartoon shapes standing in for organs, rooms or machines |
 | **items being arranged** | sorting, searching, a queue, a stack, a family tree, a calendar, a seating plan | a row, stack, tree or grid of blocks on a platform; the one being looked at lifts and changes colour; code or a count beside it |
 | **an object you could hold or build** | a lever, a circuit, a pulley, a camera, a piece of furniture being assembled | a 3D model on a workbench that you can turn, with labels on its parts and controls that change it while the numbers update |
 
@@ -49,6 +50,7 @@ If your subject fits two rows, the builder asks you one question, describing the
 
 | Direction | Say | Why |
 |---|---|---|
+| Reference pictures | attach or point to images of the real thing: a textbook diagram, a photo, your own sketch | for bodies, machines, buildings and other real things the builder draws realistically and uses your pictures to match the look and get the details right. If you give none, it asks once, then draws from what it knows |
 | The picture | what you imagine on screen, in your own words | "a box for each machine, arrows between them, dots moving along the arrows" settles the kind of picture at once |
 | The steps | 5–14 short labels per lesson, in order | they are the storyline and the text on the Next buttons |
 | The things in the picture | the boxes and what each is called, or the items and their values | fixes what gets drawn before any code is written |
@@ -238,7 +240,7 @@ Describe what you see, on which step and in which theme. "It looks off" gets a g
 
 ## 6.10 What not to ask for
 
-- A copy of another site's lessons, text, illustrations or name. Bring your own subject.
+- A copy of another site's lessons, text, illustrations or name. Bring your own subject. Reference pictures you supply are used to match the look; the builder draws its own version and does not paste them in.
 - "Everything that site has." Name the parts your lesson needs.
 - A lesson with no numbers. Without real figures the builder invents them, and invented figures are the first thing a subject expert will object to.
 

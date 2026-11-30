@@ -72,6 +72,8 @@ Every lesson shows the same state three ways. Choose the second and third views 
 
 If you cannot name the third view, the subject may be too thin for this format.
 
+**Realistic first.** If the subject has a real form (a body, a machine, a building, a plant), the metaphor is the thing itself, drawn realistically to textbook-illustration standard, with reference pictures requested from whoever asked. Blocks, trays and nodes are metaphors for things that have no form: use them only there.
+
 ## 2.6 Pick a skin
 
 Choose one of the four style families in `pattern.md` §1.4, or define your own with this checklist:

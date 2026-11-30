@@ -132,6 +132,10 @@ Copy, fill in, and hand over.
 - Backdrop motif:
 - Light only, or light + dark:
 
+## Reference pictures (for real things)
+- Images or diagrams that show the look and level of detail you want (files or links):
+- Are they yours to reuse, or for reference only?
+
 ## Picture vocabulary
 - Nouns (primitives):
 - Containers:
