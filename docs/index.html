@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
   <title>Interactive Primer</title>
-  <meta name="description" content="A Claude Code skill that builds interactive visual lessons and click-through presentations: one picture that changes as you go. Examples you can open in the browser." />
+  <meta name="description" content="A Claude Code skill that builds click-through presentations, step-by-step lessons and hands-on 3D models in which one picture changes as you go. Each is a single HTML file." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='%231f8f84'/%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -39,9 +39,10 @@
     }
     ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
     body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
     a { color: inherit; }
+    kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; background: var(--paper); font: 600 12px/1.6 var(--mono); text-align: center; color: var(--ink-2); }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
     .wrap { width: min(1180px, 100% - 32px); margin-inline: auto; }
 
@@ -59,30 +60,42 @@
     .icon-btn:hover svg { transform: rotate(-18deg); }
 
     /* ---------- Hero ---------- */
-    .hero { padding: clamp(48px, 9vw, 104px) 0 clamp(36px, 6vw, 64px); }
+    .hero { padding: clamp(48px, 9vw, 104px) 0 clamp(28px, 5vw, 48px); }
     .eyebrow { margin: 0 0 14px; font-size: 12.5px; font-weight: 720; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); }
     .hero h1 { margin: 0; max-width: 17ch; font-size: clamp(38px, 6vw, 72px); line-height: 1.02; letter-spacing: -0.04em; font-weight: 800; text-wrap: balance; }
-    .hero p.lede { margin: 20px 0 0; max-width: 56ch; font-size: clamp(17px, 1.6vw, 20px); color: var(--ink-2); text-wrap: pretty; }
+    .hero p.lede { margin: 20px 0 0; max-width: 58ch; font-size: clamp(17px, 1.6vw, 20px); color: var(--ink-2); text-wrap: pretty; }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
     .btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--paper); font-weight: 650; text-decoration: none; transition: translate 0.2s var(--ease), background-color 0.15s; }
     .btn:hover { translate: 0 -1px; }
     .btn--primary { background: var(--accent); border-color: transparent; color: #fff; }
     :root[data-theme="dark"] .btn--primary { color: #0c1513; }
 
-    /* ---------- Kinds ---------- */
-    .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    .kind { padding: 20px 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
-    .kind b { display: block; font-size: 17px; letter-spacing: -0.02em; }
-    .kind p { margin: 6px 0 0; color: var(--ink-2); font-size: 15px; }
-    .kind small { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-3); }
-
     /* ---------- Sections ---------- */
     section { padding: clamp(36px, 6vw, 64px) 0; }
     h2 { margin: 0 0 6px; font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.035em; line-height: 1.1; }
-    .sub { margin: 0 0 26px; max-width: 64ch; color: var(--ink-2); }
+    .sub { margin: 0 0 26px; max-width: 66ch; color: var(--ink-2); }
+    .tile { padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+    .tile h3 { margin: 0 0 4px; font-size: 19px; letter-spacing: -0.02em; }
+    .tile > p { margin: 0 0 12px; color: var(--ink-2); font-size: 15px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+    /* ---------- Formats ---------- */
+    .tile .tag { display: inline-block; margin-bottom: 10px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+    .ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 14.5px; color: var(--ink-2); }
+    .ticks li { display: flex; gap: 9px; }
+    .ticks li::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: 8px; border-radius: 50%; background: var(--accent); }
+    .ticks--plain li::before { background: var(--line-strong); }
+    .kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
+    .kind { padding: 16px 18px; border-radius: 16px; background: var(--sunk); }
+    .kind b { display: block; font-size: 16px; letter-spacing: -0.02em; }
+    .kind p { margin: 4px 0 0; color: var(--ink-2); font-size: 14.5px; }
 
     /* ---------- Gallery ---------- */
-    .group-title { margin: 30px 0 12px; font-size: 12.5px; font-weight: 720; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+    .group { margin-top: 34px; }
+    .group:first-of-type { margin-top: 8px; }
+    .group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+    .group__head h3 { margin: 0; font-size: 22px; letter-spacing: -0.025em; }
+    .group__head p { margin: 0; color: var(--ink-3); font-size: 14.5px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
     .card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: var(--shadow); text-decoration: none; transition: translate 0.3s var(--ease), box-shadow 0.3s var(--ease), border-color 0.2s; }
     .card:hover { translate: 0 -3px; border-color: var(--line-strong); box-shadow: var(--shadow), 0 22px 40px -26px #4a3a2866; }
@@ -93,17 +106,22 @@
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
     .chip--quiet { background: var(--sunk); color: var(--ink-3); }
-    .card h3 { margin: 2px 0 0; font-size: 20px; letter-spacing: -0.025em; }
+    .card h4 { margin: 2px 0 0; font-size: 20px; letter-spacing: -0.025em; }
     .card p { margin: 0; color: var(--ink-2); font-size: 15px; }
     .prompt { margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--sunk); font: 500 12.5px/1.5 var(--mono); color: var(--ink-2); white-space: pre-wrap; }
     .prompt::before { content: "Asked for"; display: block; margin-bottom: 4px; font: 700 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+    .card .starter { margin-top: auto; font-size: 13px; color: var(--ink-3); }
     .open { margin-top: 4px; font-size: 14px; font-weight: 650; color: var(--accent-ink); }
 
+    /* ---------- How a build goes ---------- */
+    .steps { counter-reset: s; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+    .steps li { counter-increment: s; padding: 18px 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+    .steps li::before { content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 10px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 750; font-size: 14px; }
+    :root[data-theme="dark"] .steps li::before { color: #0c1513; }
+    .steps b { display: block; font-size: 16px; letter-spacing: -0.01em; }
+    .steps span { display: block; margin-top: 4px; color: var(--ink-2); font-size: 14.5px; }
+
     /* ---------- Install ---------- */
-    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    .panel { padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
-    .panel h3 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.02em; }
-    .panel p { margin: 0 0 12px; color: var(--ink-2); font-size: 15px; }
     .code { position: relative; margin: 10px 0 0; padding: 42px 16px 14px; border-radius: 12px; background: var(--code-bg); color: var(--code-fg); font: 500 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } /* long commands wrap; the Copy button gets its own row */
     .copy { position: absolute; top: 8px; right: 8px; height: 28px; padding: 0 10px; border: 1px solid #ffffff2e; border-radius: 8px; background: #ffffff12; color: var(--code-fg); font: 600 12px var(--sans); cursor: pointer; }
     .copy:hover { background: #ffffff24; }
@@ -128,6 +146,7 @@
       </a>
       <nav aria-label="Sections">
         <a href="#examples" class="keep">Examples</a>
+        <a href="#formats">What you get</a>
         <a href="#install">Install</a>
         <a href="https://github.com/absjabed/interactive-primer">GitHub</a>
       </nav>
@@ -139,60 +158,158 @@
     <div class="wrap hero">
       <p class="eyebrow">A skill for Claude Code</p>
       <h1>Explain anything with one picture that changes as you go.</h1>
-      <p class="lede">Say what you want to teach and who it is for. Claude builds an interactive lesson or a click-through presentation: soft, animated diagrams, short text beside them, and every number in step. Each result is a single HTML file you can open, send or put online.</p>
+      <p class="lede">Tell Claude what you want to explain and who it is for. You get a <b>presentation</b> to click through in a meeting, a <b>lesson</b> people step through on their own, or a <b>3D model</b> they can turn and adjust. The picture stays on screen and changes with each click, and the words and numbers beside it change with it. Each one is a single HTML file.</p>
       <div class="actions">
         <a class="btn btn--primary" href="#examples">See the examples</a>
         <a class="btn" href="#install">Install the skill</a>
       </div>
     </div>
 
-    <div class="wrap">
-      <div class="kinds">
-        <div class="kind"><b>Boxes and arrows</b><p>For things that pass something along: requests, messages, orders, approvals. Dots travel the arrows; boxes light up step by step.</p><small>Lesson or presentation</small></div>
-        <div class="kind"><b>Items on a platform</b><p>For things being sorted, searched, stacked or counted. Blocks hop, lift and change colour, with code or a table beside them.</p><small>Lesson</small></div>
-        <div class="kind"><b>A 3D object</b><p>For things whose shape is the point. Turn the model, change the controls, and watch the numbers and the parts move together.</p><small>Hands-on lesson</small></div>
-      </div>
-    </div>
-
+    <!-- ================= Examples ================= -->
     <section id="examples">
       <div class="wrap">
         <h2>Examples</h2>
-        <p class="sub">Every example is one HTML file. Use the arrow keys to step, the moon button for dark mode, and in presentations press O for all slides and N for speaker notes.</p>
+        <p class="sub">Each one is a single file that opens in the browser. Most were built by Claude from the short request shown on the card; the rest ship with the skill as starting points.</p>
 
-        <p class="group-title">Built by the skill from a plain request</p>
-        <div class="grid" data-group="built"></div>
-
-        <p class="group-title">Starter examples that ship with the skill</p>
-        <div class="grid" data-group="starter"></div>
+        <div class="group">
+          <div class="group__head"><h3>Presentations</h3><p>Click through with <kbd>→</kbd> or a presentation clicker. <kbd>O</kbd> shows all slides, <kbd>N</kbd> your speaker notes.</p></div>
+          <div class="grid" data-group="deck"></div>
+        </div>
+        <div class="group">
+          <div class="group__head"><h3>Lessons</h3><p>Step with <kbd>←</kbd> <kbd>→</kbd> or Back and Next. Every step has its own link.</p></div>
+          <div class="grid" data-group="lesson"></div>
+        </div>
+        <div class="group">
+          <div class="group__head"><h3>Hands-on 3D</h3><p>Drag to move, <kbd>Q</kbd> <kbd>E</kbd> to turn, scroll to zoom, and use the controls on the right.</p></div>
+          <div class="grid" data-group="bench"></div>
+        </div>
       </div>
     </section>
 
+    <!-- ================= Formats ================= -->
+    <section id="formats">
+      <div class="wrap">
+        <h2>What you get</h2>
+        <p class="sub">Three formats. You can name the one you want, or describe your audience and let Claude choose.</p>
+        <div class="row">
+          <div class="tile">
+            <span class="tag">Presentation</span>
+            <h3>For a talk or a meeting</h3>
+            <p>Full-window slides you click through while you speak.</p>
+            <ul class="ticks">
+              <li>One headline, one short sentence and one big number per slide; the number counts up or down when it changes</li>
+              <li>The picture stays up for a whole section and changes on each click: boxes arrive, light up or step aside</li>
+              <li>Opening and closing slides with words only</li>
+              <li>Speaker notes with the next slide's title and a timer</li>
+              <li>An overview of every slide, a full-screen key, presentation clickers and swipe</li>
+              <li>Printing gives a text handout that includes your notes</li>
+            </ul>
+          </div>
+          <div class="tile">
+            <span class="tag">Lesson</span>
+            <h3>For learning at your own pace</h3>
+            <p>A small course of one or more lessons with 5–14 short steps each.</p>
+            <ul class="ticks">
+              <li>A row of named steps you can jump between, and a Next button that names the next step</li>
+              <li>A short text card for each step, written in plain words</li>
+              <li>Beside it, pseudocode with the current lines lit, or a table whose numbers update</li>
+              <li>A list of lessons with ticks for the ones you have finished, remembered in your browser</li>
+              <li>On a phone, the picture stays at the top while the text scrolls</li>
+            </ul>
+          </div>
+          <div class="tile">
+            <span class="tag">Hands-on 3D</span>
+            <h3>For things you could hold or build</h3>
+            <p>A model on a workbench, drawn with rounded shapes and an ink outline.</p>
+            <ul class="ticks">
+              <li>Turn, move and zoom the model</li>
+              <li>Buttons and sliders that change it while you watch</li>
+              <li>Labels pinned to the parts, and small live readouts on the model</li>
+              <li>Formulas that show the current numbers, kept in step with the model</li>
+              <li>An optional action button, such as Lift or Run, that plays a short motion</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="kinds">
+          <div class="kind"><b>Boxes and arrows</b><p>For anything passed along: requests, messages, orders, money, approvals. Dots travel the arrows; boxes light up step by step.</p></div>
+          <div class="kind"><b>Items on a platform</b><p>For things being sorted, searched, stacked, grouped or counted. Blocks hop, pile up and change colour.</p></div>
+          <div class="kind"><b>A 3D object</b><p>For things whose shape is the point. Parts move, wheels turn and labels follow them.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= How a build goes ================= -->
+    <section id="how">
+      <div class="wrap">
+        <h2>How a build goes</h2>
+        <p class="sub">Building one takes Claude roughly 10 to 30 minutes, including checking its own work.</p>
+        <ol class="steps">
+          <li><b>You ask</b><span>Say what to explain, who it is for, and where to put it. Four lines are enough; real numbers and step names help.</span></li>
+          <li><b>Claude chooses</b><span>It picks the format and the kind of picture, and tells you in a sentence what it chose.</span></li>
+          <li><b>Claude builds and checks</b><span>It writes the steps or slides, opens the result in a browser, goes through every step in light and dark and at phone width, and fixes what it finds.</span></li>
+          <li><b>You get two things</b><span>A folder with the editable project and one HTML file to open or share, plus a list of everything it assumed, such as invented example numbers.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ================= Every result / limits ================= -->
+    <section id="limits">
+      <div class="wrap">
+        <div class="row">
+          <div class="tile">
+            <h3>Every result</h3>
+            <ul class="ticks">
+              <li>Is one HTML file of about 60–95 KB that opens by double-click; viewers install nothing</li>
+              <li>Has light and dark themes, with a smooth switch between them</li>
+              <li>Has soft, rounded shapes and one accent colour; your brand colour and font can replace the defaults</li>
+              <li>Works from the keyboard and follows the reduced-motion setting</li>
+              <li>Keeps every number in the picture, the text and the table worked out from the same few values</li>
+            </ul>
+          </div>
+          <div class="tile">
+            <h3>Limits</h3>
+            <ul class="ticks ticks--plain">
+              <li>It is a web page, not a PowerPoint or Google Slides file, and cannot be edited in those</li>
+              <li>Pictures are drawn in code from the three kinds above: no photos, video, maps or charts</li>
+              <li>No quizzes, scores, accounts or tracking</li>
+              <li>Text inside the boxes is small on phones; the formats are made for laptops and big screens</li>
+              <li>Web fonts and the 3D library load from the internet; without it, text falls back to system fonts and 3D models do not load</li>
+              <li>Tested in Chromium browsers (Chrome, Edge) so far</li>
+              <li>If you give no numbers, Claude uses example ones and says so</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Install ================= -->
     <section id="install">
       <div class="wrap">
         <h2>Install</h2>
-        <p class="sub">The skill works in Claude Code. Install it once; then ask for a lesson or a presentation in your own words.</p>
-        <div class="steps-grid">
-          <div class="panel">
+        <p class="sub">The skill works in Claude Code and needs Python 3 for its small preview server. Install it once; then ask in your own words.</p>
+        <div class="row">
+          <div class="tile">
             <h3>As a plugin</h3>
-            <p>Run these in Claude Code. Updates arrive with <code>/plugin marketplace update</code>.</p>
+            <p>Run these in Claude Code. Later, <code>/plugin marketplace update</code> brings new versions.</p>
             <div class="code">/plugin marketplace add absjabed/interactive-primer
 /plugin install interactive-primer@interactive-primer</div>
           </div>
-          <div class="panel">
+          <div class="tile">
             <h3>By hand</h3>
             <p>Copy the skill folder into your personal skills folder.</p>
             <div class="code">git clone https://github.com/absjabed/interactive-primer
 cp -r interactive-primer/skills/interactive-primer ~/.claude/skills/</div>
             <p class="note">Use one method, not both, or the skill appears twice.</p>
           </div>
-          <div class="panel">
+          <div class="tile">
             <h3>Then ask</h3>
-            <p>Four lines are enough. Claude picks the kind of picture and tells you what it assumed.</p>
+            <p>For a presentation, say who is in the room and how long you have.</p>
             <div class="code">Use the interactive-primer skill.
-Teach: how a CDN makes a far-away website fast.
-For: people who know what a web server is.
-One lesson. Put it in ./cdn-primer</div>
-            <p class="note">More prompts, including presentations and 3D: <a href="https://github.com/absjabed/interactive-primer/blob/main/guides/06-example-prompts.md">example prompts</a>.</p>
+I have 5 minutes at Thursday's team meeting to explain
+why our support queue doubles every Monday.
+Something I can click through. Put it in ./monday-talk</div>
+            <p class="note">More prompts for lessons, 3D models and whole courses: <a href="https://github.com/absjabed/interactive-primer/blob/main/guides/06-example-prompts.md">example prompts</a>.</p>
           </div>
         </div>
       </div>
@@ -207,28 +324,29 @@ One lesson. Put it in ./cdn-primer</div>
   </footer>
 
   <script>
+    // origin: 'built' = made by Claude with the skill from the prompt shown; 'starter' = ships with the skill.
     const EXAMPLES = [
-      { group: 'built', file: 'hash-tables', title: 'Hash Tables', kinds: ['Lesson', 'Items on a platform'],
-        text: 'Nine steps from a slow scan to a one-look find, collisions and chains. Pseudocode lights up beside the picture.',
-        prompt: 'Teach: how a hash table finds things fast, and what happens when two keys land in the same slot.\nFor: first-year CS students.\nOne lesson.' },
-      { group: 'built', file: 'email-basics', title: 'Email Basics', kinds: ['Two lessons', 'Boxes and arrows'],
-        text: 'How an email reaches an inbox, then why some land in spam: three checks add up warning points against a spam line.',
-        prompt: 'Teach: how an email gets from my outbox to a friend’s inbox, and why some emails end up in spam.\nFor: office staff, no technical background.\nTwo lessons.' },
-      { group: 'built', file: 'share-the-load', title: 'Share the Load', kinds: ['3D hands-on', 'A 3D object'],
-        text: 'A pulley frame you can turn. Choose 1–4 rope sections and the load, press Lift, and watch the effort and rope length change.',
-        prompt: 'Teach: how a pulley system reduces the effort needed to lift a load.\nControls: rope sections (1–4), load (6, 12, 18 kg). A Lift button.' },
-      { group: 'built', file: 'please-try-again', title: 'Please Try Again', kinds: ['Presentation', '9 slides'],
-        text: 'A five-minute talk for a sales team on why an app says “please try again” during promotions, and what engineering does about it.',
-        prompt: 'I have 5 minutes in a sales meeting to explain why our app sometimes shows “please try again” during big promotions. Something I can click through.' },
-      { group: 'built', file: 'why-a-cache', title: 'Why a Cache', kinds: ['Presentation', '10 slides'],
-        text: 'An eight-minute case for adding a cache, for product managers, in a brand blue, with one big number per slide and speaker notes.',
+      { group: 'deck', origin: 'built', file: 'please-try-again', title: 'Please Try Again', kinds: ['Presentation', '9 slides · 5 min'],
+        text: 'For a sales team: why the app says “please try again” during big promotions, and the three things engineering will do about it.',
+        prompt: 'I have 5 minutes in Thursday’s sales meeting to explain why our app sometimes shows “please try again” during big promotions. Something I can click through.' },
+      { group: 'deck', origin: 'built', file: 'why-a-cache', title: 'Why a Cache', kinds: ['Presentation', '10 slides · 8 min'],
+        text: 'For product managers: the case for adding a cache, in a brand blue, with one big number per slide and two sentences of notes for each.',
         prompt: 'The talk: why we are adding a cache in front of the product database.\nFor: our product managers.\nBrand blue #2f6fed. Light and dark.' },
-      { group: 'starter', file: 'primer-lab', title: 'Primer Lab', kinds: ['Two lessons'],
+      { group: 'deck', origin: 'starter', file: 'surviving-the-spike', title: 'Surviving the Spike', kinds: ['Presentation', '11 slides'],
+        text: 'What a queue does when everyone arrives at once. One picture stays up for the whole middle section and changes on every click.' },
+      { group: 'lesson', origin: 'built', file: 'hash-tables', title: 'Hash Tables', kinds: ['Lesson', '9 steps'],
+        text: 'From a slow scan to a one-look find, then collisions and chains. Pseudocode lights up beside the picture.',
+        prompt: 'Teach: how a hash table finds things fast, and what happens when two keys land in the same slot.\nFor: first-year CS students.\nOne lesson.' },
+      { group: 'lesson', origin: 'built', file: 'email-basics', title: 'Email Basics', kinds: ['Two lessons', '8 + 12 steps'],
+        text: 'How an email reaches an inbox, then why some land in spam: three checks add warning points against a spam line.',
+        prompt: 'Teach: how an email gets from my outbox to a friend’s inbox, and why some emails end up in spam.\nFor: office staff, no technical background.\nTwo lessons.' },
+      { group: 'lesson', origin: 'starter', file: 'primer-lab', title: 'Primer Lab', kinds: ['Two lessons'],
         text: 'Binary search on a row of blocks, and caching as boxes and arrows with requests running between them.' },
-      { group: 'starter', file: 'surviving-the-spike', title: 'Surviving the Spike', kinds: ['Presentation', '11 slides'],
-        text: 'What a queue does when everyone arrives at once. The picture stays up for the whole section and changes on each click.' },
-      { group: 'starter', file: 'lever-bench', title: 'The Lever', kinds: ['3D hands-on'],
-        text: 'Move the weights along a beam and watch the turning effects balance, with the maths updating live.' },
+      { group: 'bench', origin: 'built', file: 'share-the-load', title: 'Share the Load', kinds: ['Hands-on 3D'],
+        text: 'A pulley frame you can turn. Choose 1–4 rope sections and the load, press Lift, and watch the effort and the rope length change.',
+        prompt: 'Teach: how a pulley system reduces the effort needed to lift a load.\nControls: rope sections (1–4), load (6, 12, 18 kg). A Lift button.' },
+      { group: 'bench', origin: 'starter', file: 'lever-bench', title: 'The Lever', kinds: ['Hands-on 3D'],
+        text: 'Move the weights along a beam and watch the turning effects balance, with the maths updating as you go.' },
     ];
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     for (const grid of document.querySelectorAll('[data-group]')) {
@@ -237,9 +355,9 @@ One lesson. Put it in ./cdn-primer</div>
           <div class="card__shot"><img src="previews/${e.file}.jpg" alt="Screenshot of ${esc(e.title)}" loading="lazy" width="1440" height="900"></div>
           <div class="card__body">
             <div class="chips">${e.kinds.map((k, i) => `<span class="chip ${i ? 'chip--quiet' : ''}">${esc(k)}</span>`).join('')}</div>
-            <h3>${esc(e.title)}</h3>
+            <h4>${esc(e.title)}</h4>
             <p>${esc(e.text)}</p>
-            ${e.prompt ? `<div class="prompt">${esc(e.prompt)}</div>` : ''}
+            ${e.origin === 'built' ? `<div class="prompt">${esc(e.prompt)}</div>` : '<p class="starter">Starter example that ships with the skill</p>'}
             <span class="open">Open →</span>
           </div>
         </a>`).join('');
