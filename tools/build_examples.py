@@ -7,7 +7,8 @@ Packs each starter into one HTML file in docs/examples/. The worked example
 (skills/interactive-primer/assets/example-fridge) holds only its own files, so
 it is laid over a copy of the 2D starter first: it always runs on the current
 engine. The other examples in docs/examples/ were built by Claude with the
-skill and are kept as they were made.
+skill and are kept as they were made (Blood's Journey was rebuilt once, on the
+1.6.0 engine, so that its labels fit smaller windows).
 
 Refresh docs/previews/<name>.jpg by hand (a 1440 x 900 screenshot) if an
 example's look changes.

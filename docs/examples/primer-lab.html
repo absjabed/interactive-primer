@@ -778,11 +778,13 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
    * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
    * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
    *                null = drawn in place, the camera ignores it (draw.js)
-   * @param hold    (reach) => [left, right, up, down] in SCREEN px around the
-   *                actor's point (signed offsets): room the camera keeps on
-   *                stage for a part that stays one size on screen at any zoom
-   *                (a callout). `reach` is 1, or less when the stage is too
-   *                narrow and leaders must shorten (stage.reach())
+   * @param hold    (reach, zoom, [x, y]) => [left, right, up, down] in SCREEN
+   *                px around the actor's point (signed offsets): room the
+   *                camera keeps on stage for a part that stays one size on
+   *                screen at any zoom (a callout). `reach` is 1, or less when
+   *                the stage is too narrow and leaders must shorten
+   *                (stage.reach()); `zoom` and the point are the ones being
+   *                tried, for a part tied to a place in the drawing
    * @param draw    optional (actor, stage) => void, called every frame while live
    *                (for links and anything that follows other actors)
    */
@@ -952,7 +954,7 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     const box = (k, r) => {
       const b = { x0, x1, y0, y1 };
       for (const [[px, py], hold] of held) {
-        const [l, rt, u, d] = hold(r);
+        const [l, rt, u, d] = hold(r, k, [px, py]);
         b.x0 = Math.min(b.x0, px + l / k); b.x1 = Math.max(b.x1, px + rt / k);
         b.y0 = Math.min(b.y0, py + u / k); b.y1 = Math.max(b.y1, py + d / k);
       }

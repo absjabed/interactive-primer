@@ -866,11 +866,13 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
    * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
    * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
    *                null = drawn in place, the camera ignores it (draw.js)
-   * @param hold    (reach) => [left, right, up, down] in SCREEN px around the
-   *                actor's point (signed offsets): room the camera keeps on
-   *                stage for a part that stays one size on screen at any zoom
-   *                (a callout). `reach` is 1, or less when the stage is too
-   *                narrow and leaders must shorten (stage.reach())
+   * @param hold    (reach, zoom, [x, y]) => [left, right, up, down] in SCREEN
+   *                px around the actor's point (signed offsets): room the
+   *                camera keeps on stage for a part that stays one size on
+   *                screen at any zoom (a callout). `reach` is 1, or less when
+   *                the stage is too narrow and leaders must shorten
+   *                (stage.reach()); `zoom` and the point are the ones being
+   *                tried, for a part tied to a place in the drawing
    * @param draw    optional (actor, stage) => void, called every frame while live
    *                (for links and anything that follows other actors)
    */
@@ -1040,7 +1042,7 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     const box = (k, r) => {
       const b = { x0, x1, y0, y1 };
       for (const [[px, py], hold] of held) {
-        const [l, rt, u, d] = hold(r);
+        const [l, rt, u, d] = hold(r, k, [px, py]);
         b.x0 = Math.min(b.x0, px + l / k); b.x1 = Math.max(b.x1, px + rt / k);
         b.y0 = Math.min(b.y0, py + u / k); b.y1 = Math.max(b.y1, py + d / k);
       }
@@ -1329,39 +1331,49 @@ function textWidth(text, font) {
  * and one callout serves every camera stop. The camera makes room for it. The
  * picture comes first: on a stage too narrow for the labels at full reach the
  * leaders shorten (to 30% at most), and only then does the view zoom out.
- *   tone   '' dark, 'accent' (this step's subject), 'quiet' (context)
+ *   tone     '' dark, 'accent' (this step's subject), 'quiet' (context)
+ *   column   instead of `reach`: the x OF THE DRAWING where the pill starts.
+ *            Labels given the same column line up at every zoom, as in a
+ *            textbook figure with a column of labels down each side.
+ *   row      instead of `dy`: the y OF THE DRAWING the pill is centred on.
+ * A column or row is a place in the drawing, so it does not shorten: on a
+ * narrow stage the view zooms out for it. Leave enough between rows for the
+ * pills (30 px high) at the smallest zoom you expect.
  */
-function callout(text, { side = 'right', reach = 120, dy = 0, tone = '' } = {}) {
+function callout(text, { side = 'right', reach = 120, dy = 0, tone = '', column = null, row = null } = {}) {
   const s = side === 'left' ? -1 : 1;
   const w = Math.max(48, textWidth(text, '600 14.5px') + 24), h = 30, gap = 8;
-  const lead = (r) => `M0 0L${f(s * Math.min(18, reach * r * 0.3))} ${dy}L${f(s * reach * r)} ${dy}`;
-  const tag = (r) => `translate(${f(s * reach * r)} ${dy})`;
-  let lastR = 1;
+  // Leader length and drop in screen px, for a point at [px, py] of the drawing seen at zoom k.
+  const run = (px, k, r) => (column === null ? reach * r : Math.max(6, s * (column - px) * k));
+  const drop = (py, k) => (row === null ? dy : (row - py) * k);
+  const lead = (len, d) => `M0 0L${f(s * Math.min(18, len * 0.3))} ${f(d)}L${f(s * len)} ${f(d)}`;
+  const tag = (len, d) => `translate(${f(s * len)} ${f(d)})`;
+  let last = '';
   return {
     layer: 3, size: null,
     // Room on screen around the point, for a leader `r` of its full reach.
-    hold(r = 1) {
-      const near = s * reach * r, far = near + s * w;
-      return [Math.min(0, near, far) - gap, Math.max(0, near, far) + gap, Math.min(0, dy - h / 2) - gap, Math.max(0, dy + h / 2) + gap];
+    hold(r = 1, k = 1, [px, py] = [0, 0]) {
+      const near = s * run(px, k, r), far = near + s * w, d = drop(py, k);
+      return [Math.min(0, near, far) - gap, Math.max(0, near, far) + gap, Math.min(0, d - h / 2) - gap, Math.max(0, d + h / 2) + gap];
     },
     cls: `callout ${tone ? 'callout--' + tone : ''}`,
     markup: `
-      <path class="callout__lead" d="${lead(1)}"/>
+      <path class="callout__lead" d="${lead(reach, dy)}"/>
       <circle class="callout__dot" r="3.4"/>
-      <g class="callout__tag" transform="${tag(1)}">
+      <g class="callout__tag" transform="${tag(reach, dy)}">
         <rect class="callout__pill" x="${s > 0 ? 0 : -w}" y="${-h / 2}" width="${w}" height="${h}" rx="10"/>
         <text class="t-callout" x="${(s * w) / 2}" y="0">${esc(text)}</text>
       </g>`,
     // Drawn in screen px: undo the camera's zoom every frame it changes.
     draw(actor, stage) {
       const { x, y, z, s: pop } = actor.p;
-      const [sx, sy] = project(x, y, z);
-      actor.g.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${(pop / stage.zoom()).toFixed(5)})`);
-      const r = stage.reach();
-      if (Math.abs(r - lastR) < 0.004) return;
-      lastR = r;
-      actor.g.querySelector('.callout__lead').setAttribute('d', lead(r));
-      actor.g.querySelector('.callout__tag').setAttribute('transform', tag(r));
+      const [sx, sy] = project(x, y, z), k = stage.zoom();
+      actor.g.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${(pop / k).toFixed(5)})`);
+      const len = run(sx, k, stage.reach()), d = drop(sy, k), now = `${len.toFixed(1)} ${d.toFixed(1)}`;
+      if (now === last) return;
+      last = now;
+      actor.g.querySelector('.callout__lead').setAttribute('d', lead(len, d));
+      actor.g.querySelector('.callout__tag').setAttribute('transform', tag(len, d));
     },
   };
 }
