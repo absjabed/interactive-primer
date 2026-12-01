@@ -157,7 +157,9 @@ Develop and test from the folder with `serve.py`; bundle last, then open the sin
 
 `window.__deck` exposes `{ cur, slides, go(i), next(), prev() }`. Useful selectors: `#deck[data-layout]` (`scene` or `text`), `.page h1`, `[data-figure]`, `[data-count]`, `.overview__card`, `.notes`, plus the scene selectors in `stage-2d.md` §10.
 
-A scripted pass: for each slide press `→`, wait about 2.5 s, and check that the address is `#/<n>`, the headline matches the deck, a picture slide has exactly one actor in `is-active` or `is-found` and at most one accent tag, and the figure shows the expected number. Then: `O` shows one card per slide and clicking a card jumps; `N` shows that slide's notes; `T` changes theme (wait a second before judging colours); a 390 px wide window has no sideways scroll; print media shows the handout. Run the same pass once on the bundled file.
+Run the check page first: `http://localhost:<port>/__check?entry=deck.html` walks every slide at four window sizes and reports script errors, text running off a slide, labels off the picture or over each other, sideways scroll, and any slide that looks different when reached backwards or from a link; `/__check?sheet&entry=deck.html&cols=4` shows all slides side by side (`stage-2d.md` §10). It does not open the notes, the overview or the print handout, and it does not read the big number.
+
+Those are for a scripted pass of your own: for each slide press `→`, wait about 2.5 s, and check that the address is `#/<n>`, the headline matches the deck, a picture slide has exactly one actor in `is-active` or `is-found` and at most one accent tag, and the figure shows the expected number. Then: `O` shows one card per slide and clicking a card jumps; `N` shows that slide's notes; `T` changes theme (wait a second before judging colours); a 390 px wide window has no sideways scroll; print media shows the handout. Run the same pass once on the bundled file.
 
 In a background or hidden browser tab, the fade-in of the notes sheet and the overview may not run and they look blank: check them by their `hidden` attribute and text, or bring the tab forward, or wait about 2 s before a screenshot.
 

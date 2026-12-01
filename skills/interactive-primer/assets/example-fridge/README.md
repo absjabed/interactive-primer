@@ -13,6 +13,9 @@ cp -r assets/example-fridge/.  <project>
 python scripts/serve.py <project> 4173      # then open http://localhost:4173
 ```
 
+`http://localhost:4173/__check` then walks all nine steps at four window sizes
+and should report no problems; `/__check?sheet` shows them side by side.
+
 | File | What to read it for |
 |---|---|
 | `js/lessons/fridge-art.js` | measurements written down first, then outlines, tube routes and small fittings built from them |

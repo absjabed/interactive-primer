@@ -135,6 +135,12 @@ For motion, read `references/motion.md`. The short version: old things leave, su
 
 Do not hand over without running it.
 
+**Start with the check page.** `scripts/serve.py` serves it at `http://localhost:<port>/__check` (add `?entry=deck.html` for a presentation). It opens the project at four window sizes at once, walks every step of every lesson, and lists what is wrong: script and loading errors, labels off the picture or over each other, the right-hand column not fitting, a Next label that wraps, sideways scroll, a step that looks different when reached backwards, by quick presses or from a link. Open it, wait until the page title starts with "Check done" (`window.__check.done`), read the report (the page's text, or `window.__check.text`), fix every problem, look at every note, and run it again until it is clean. It takes about a minute.
+
+Then look, because the check page measures and does not see. `/__check?sheet` lays every step out side by side: one screenshot of it shows the whole lesson. Take it in light, with `&theme=dark`, and with `&size=390x844`, and open single steps full size where something looks off. `references/stage-2d.md` §10 has the details.
+
+What the check page does not cover is still yours:
+
 - Reload the page fully after each edit (a change of `#hash` alone does not reload modules, so you would be testing old code).
 - Console is free of errors on load and while stepping.
 - Step through every step of every lesson with the arrow keys; go backwards too.

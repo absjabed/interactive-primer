@@ -72,7 +72,8 @@ skills/interactive-primer/
   assets/starter-2d/     diagram lessons (index.html) and presentations (deck.html), one shared engine
   assets/starter-3d/     3D hands-on lessons (three.js)
   assets/example-fridge/ a worked lesson on a realistic drawing (a refrigerator cut open); runs on starter-2d
-  scripts/serve.py       no-cache preview server
+  scripts/serve.py       no-cache preview server; also serves the check page at /__check
+  scripts/check.html     the check page: walks every step at four window sizes and lists what is wrong
   scripts/bundle.py      packs a project into one HTML file
 guides/                  the readable source of the skill's references, numbered 01–06
 docs/                    the GitHub Pages site: gallery, packed examples, previews

@@ -280,13 +280,30 @@ A card factory is `(lesson, ctx) => ({ el, update(stepIndex, direction) })`. `ct
 
 ## 10. Checking a build
 
-`window.__primer` exposes `{ state, go(i), next(), back() }`. Useful selectors: `.actor[data-actor="<id>"]` (one group per actor; inline `opacity` and `display` tell you if it is visible), state classes `is-active`, `is-found`, `is-out`, `is-flowing`, `link--dashed`, accent tags `.tag--accent`, in a flat drawing `.shape.is-active`, `.pipe.is-flowing`, `.pipe.is-active` and `.callout--accent` (its pill is `.callout__pill`), the camera as the `viewBox` of `svg.scene`, the current text as `.step-card__page.is-current`, table values as `.facts dd`.
+**The check page does the mechanical part.** `scripts/serve.py` serves `scripts/check.html` at `/__check`; nothing is added to the project.
+
+| Address | What it does |
+|---|---|
+| `/__check` | lessons (`index.html`): every step of every lesson at 1440 × 900, 1280 × 800, 1024 × 768 and 390 × 844, all at once |
+| `/__check?entry=deck.html` | the same for a presentation |
+| `/__check?only=<lesson-id>` or `?sizes=1440x900,390x844` | a quicker run while fixing one thing |
+| `/__check?sheet` | every step side by side, for one screenshot; add `&theme=dark`, `&size=390x844`, `&lesson=<id>`, `&cols=4` |
+
+It is done when the page title starts with `Check done` (or `Sheet ready`); `window.__check` is then `{ done, summary, problems, notes, text }` and the same report is the text of `#report`. In Playwright: `await page.goto(url); await page.waitForFunction(() => window.__check?.done, null, { timeout: 300000 }); return page.evaluate(() => window.__check.text)`.
+
+At every size it reports: script errors, console errors and files that did not load; sideways scroll; "NaN" or "undefined" on screen; the wrong step or heading; labels partly off the picture, over each other, or drawn shrunk; a Next label on two lines. The right-hand column not fitting is a problem at the first size and a note at the others. At the first size it also steps backwards, presses Next quickly, asks for the same step twice, and opens a middle step from a link, and reports any step that then looks different from stepping to it slowly: that is a scene whose picture depends on how you got there (a flag kept between steps, a first-paint branch that leaves something out).
+
+**Problems** are to be fixed. **Notes** are to be looked at: "nothing is highlighted" is right for a step that only sets the scene, and "the picture is the same as in the step before" is right when only the words move on.
+
+It measures and does not see. Still yours: whether the drawing is right and readable (take the sheet in light and dark and at phone size, then single steps full size where something looks off), that the numbers in picture, text and table agree, the theme switch, reduced motion, and the packed file. A hidden or covered window slows it but does not spoil it: it waits for each move to finish (`window.__stagesBusy()`, which the stage engine provides) instead of a fixed time. An older copy of the engine without that signal is waited for by watching the picture stand still, which is slower.
+
+**By hand or in your own script.** `window.__primer` exposes `{ state, go(i), next(), back() }`. Useful selectors: `.actor[data-actor="<id>"]` (one group per actor; inline `opacity` and `display` tell you if it is visible), state classes `is-active`, `is-found`, `is-out`, `is-flowing`, `link--dashed`, accent tags `.tag--accent`, in a flat drawing `.shape.is-active`, `.pipe.is-flowing`, `.pipe.is-active` and `.callout--accent` (its pill is `.callout__pill`), the camera as the `viewBox` of `svg.scene`, the current text as `.step-card__page.is-current`, table values as `.facts dd`.
 
 Visible actors: `[...document.querySelectorAll('.actor')].filter(a => a.style.display !== 'none' && +a.style.opacity > 0.5).map(a => a.dataset.actor)`.
 
-A scripted pass that catches most mistakes: for each step, press `→`, wait about 2.5 s, then assert that the hash is `#/<lesson>/<n>`, exactly one visible actor carries `is-active` or `is-found`, at most one visible tag is `.tag--accent`, and the scene differs from the previous step. Collect console errors throughout. Reload the page (not just the hash) after editing any module: in a script, go to `about:blank` first, because a `goto` that only changes the `#` part keeps the old code running.
+A scripted pass of your own (the check page does not test these two): for each step, press `→`, wait until `window.__stagesBusy()` is false, then assert that the hash is `#/<lesson>/<n>`, exactly one visible actor carries `is-active` or `is-found` (a run of tubes lit together counts as one thing) and at most one visible tag is `.tag--accent`. Reload the page (not just the hash) after editing any module: in a script, go to `about:blank` first, because a `goto` that only changes the `#` part keeps the old code running.
 
-For a flat drawing add: every visible `.callout__pill` lies inside `.stage__host` and no two overlap, at 1440, 1280 and 1024 px wide; and at 390 px the whole subject is on stage.
+For a flat drawing, look at the phone sheet: at 390 px the whole subject should be on stage in the wide steps.
 
 Bring the window to the front before timing anything (`await page.bringToFront()` in Playwright). A window behind another runs animation at a couple of frames a second: screenshots then show empty cards and half-made moves, which look like bugs in the lesson and are not.
 

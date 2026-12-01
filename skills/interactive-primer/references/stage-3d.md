@@ -161,6 +161,7 @@ Register the lesson in the `LESSONS` array in `main.js`.
 - Callout offsets are tuned for the home angle; do not rely on them after a turn.
 - A misspelled anchor name logs a warning and points the leader at the part's origin.
 - Under 900 px the stage stays at the top while the panel scrolls; callout cards and their leader lines hide, readout pills stay. Put anything the learner must see on a narrow screen in a readout.
+- The check page (`http://localhost:<port>/__check`, served by `scripts/serve.py`) only loads a 3D bench at four window sizes and reports script errors, files that did not load, sideways scroll and "NaN" on screen. It does not move the controls: that pass is yours.
 - Checking by script: `window.bench` exposes `{ stage, lesson, values, solved, set(key, value), act() }`. Set every control value, run the action, and read `solved` and the readout pills (`.readout`). Poll for the final state; do not wait a fixed time.
 - `Object3D.position` cannot be replaced with `Object.assign(mesh, { position })`; set `mesh.position.y = …` or use the helper's x, y, z arguments.
 - Hard-coded colours in the shell break the dark theme. Use the tokens (`--glass`, `--well`, `--on-ink`) for anything drawn over the stage or on an ink-filled control.

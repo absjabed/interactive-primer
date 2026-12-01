@@ -26,9 +26,10 @@ function rowScene(host) {
       const out = i < state.lo || i > state.hi;
       const isMid = i === state.mid;
       const cls = i === state.found ? 'is-found' : isMid ? 'is-active' : out ? 'is-out' : '';
+      const z = SLAB_H + (isMid ? 16 : 0); // the same on first paint: a link straight to a step must show it as stepping does
       t[`v${i}`] = first
-        ? { x: xOf(i), y: 0, z: SLAB_H, cls, ...MOTION.dropIn, delay: 380 + i * MOTION.stagger }
-        : { x: xOf(i), y: 0, z: SLAB_H + (isMid ? 16 : 0), cls, ...MOTION.lift };
+        ? { x: xOf(i), y: 0, z, cls, ...MOTION.dropIn, delay: 380 + i * MOTION.stagger }
+        : { x: xOf(i), y: 0, z, cls, ...MOTION.lift };
     });
     if (state.say) {
       t[`say:${state.say.text}`] = { x: xOf(state.say.at), y: 0, z: SLAB_H + 44 + (state.say.at === state.mid ? 16 : 0), ...MOTION.popIn, delay: first ? 1100 : 260 };

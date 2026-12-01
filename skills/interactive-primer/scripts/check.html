@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check: running</title>
+<link rel="icon" href="data:,">
+<!--
+  The check page. serve.py serves it at /__check; it is not part of a project.
+
+    /__check                      lessons (index.html): walk every step at four window sizes
+    /__check?entry=deck.html      a presentation
+    /__check?sizes=1440x900       only these sizes (the first is the design size)
+    /__check?only=<lesson-id>     only this lesson
+    /__check?sheet                every step side by side, to judge by eye from one screenshot
+          &theme=dark  &size=390x844  &lesson=<id>  &cols=4
+
+  It opens the project in frames of the given sizes (a frame's size is its
+  window size, so the narrow layouts are the real ones), drives it through
+  window.__primer or window.__deck, waits for each move to finish, and measures.
+  When it is done the page title starts with "Check done" or "Sheet ready", the
+  report is the text of <pre id="report">, and window.__check holds it as data.
+
+  It measures; it does not look. Whether the drawing is right, readable and
+  good in the dark theme is still for a person or a screenshot to judge.
+-->
+<style>
+  body { margin: 0; padding: 12px 14px 30px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f2f0ea; color: #1c2230; }
+  h1 { margin: 0; font-size: 17px; }
+  #status { margin: 2px 0 10px; color: #5a6372; }
+  .frames { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .cell { background: #fff; border: 1px solid #d5d1c6; border-radius: 8px; overflow: hidden; }
+  .cell b { display: block; padding: 0 8px; font: 600 11px/22px ui-monospace, Consolas, monospace; color: #5a6372; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell div { overflow: hidden; }
+  iframe { display: block; border: 0; transform-origin: 0 0; }
+  pre { margin: 14px 0 0; padding: 12px 14px; white-space: pre-wrap; background: #fff; border: 1px solid #d5d1c6; border-radius: 8px; font: 13px/1.55 ui-monospace, Consolas, monospace; }
+  pre:empty { display: none; }
+</style>
+</head>
+<body>
+<h1>Check</h1>
+<p id="status">Starting…</p>
+<div class="frames"></div>
+<pre id="report"></pre>
+
+<script>
+const Q = new URLSearchParams(location.search);
+const ENTRY = Q.get('entry') || 'index.html';
+const size2 = (s) => s.split('x').map(Number);
+const SIZES = (Q.get('sizes') || '1440x900,1280x800,1024x768,390x844').split(',').map(size2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const $ = (s) => document.querySelector(s);
+const status = (t) => { $('#status').textContent = t; };
+const quote = (list) => list.slice(0, 4).map((t) => `"${t}"`).join(', ') + (list.length > 4 ? ` and ${list.length - 4} more` : '');
+const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html ?? ''; return d.textContent.trim(); };
+
+/** Poll `test` until it returns something truthy; null after `ms`. */
+async function until(test, ms = 10000, every = 60) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    let v; try { v = test(); } catch { v = null; }
+    if (v) return v;
+    await sleep(every);
+  }
+  return null;
+}
+
+// ---------- Findings ----------
+// `where` is a plain string, or [unit, number] for one step of a lesson or one slide.
+const findings = [];
+const add = (level, size, where, text) => findings.push({ level, size: size.join('×'), where, text });
+/** 1, 2, 3, 5 → "1–3, 5" */
+function ranges(list) {
+  const n = [...new Set(list)].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < n.length; i++) {
+    let j = i;
+    while (n[j + 1] === n[j] + 1) j++;
+    out.push(j > i ? `${n[i]}–${n[j]}` : `${n[i]}`);
+    i = j;
+  }
+  return out.join(', ');
+}
+
+// ---------- Frames ----------
+let serial = 0;
+function makeFrame([w, h], scale, caption) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = '<b></b><div><iframe></iframe></div>';
+  cell.firstChild.textContent = caption;
+  const box = cell.lastChild, frame = box.firstChild;
+  frame.title = caption; frame.width = w; frame.height = h;
+  frame.style.transform = `scale(${scale})`;
+  box.style.width = `${w * scale}px`; box.style.height = `${h * scale}px`;
+  $('.frames').append(cell);
+  frame.caption = cell.firstChild;
+  return frame;
+}
+/** Load the project into a frame: a full reload every time, with the error log on. */
+function load(frame, hash = '') {
+  return new Promise((done) => {
+    frame.addEventListener('load', () => done(frame.contentWindow), { once: true });
+    frame.src = `/${ENTRY}?__check=${++serial}${hash}`;
+  });
+}
+
+// ---------- The project's own handle: lessons or a presentation ----------
+function driverFor(win) {
+  const doc = win.document;
+  if (win.__primer?.state.lesson) {
+    const app = win.__primer;
+    return {
+      kind: 'lesson', word: 'step',
+      units: () => [...doc.querySelectorAll('.tree a')].map((a) => a.getAttribute('href').slice(2)),
+      unit: () => app.state.lesson.id,
+      open: (id) => { win.location.hash = `#/${id}/1`; return until(() => app.state.lesson?.id === id && app.state.index === 0, 8000); },
+      count: () => app.state.lesson.steps.length,
+      go: (i) => app.go(i), index: () => app.state.index,
+      link: (id, i) => `#/${id}/${i + 1}`,
+      name: (id, i) => [id, i + 1],
+      title: (i) => plain(app.state.lesson.steps[i].title || app.state.lesson.steps[i].label),
+      heading: () => doc.querySelector('.step-card__page.is-current h2')?.textContent.trim(),
+      hasPicture: () => true,
+    };
+  }
+  if (win.__deck?.cur.index >= 0) {
+    const deck = win.__deck;
+    return {
+      kind: 'presentation', word: 'slide',
+      units: () => ['slides'], unit: () => 'slides',
+      open: async () => { deck.go(0); return true; },
+      count: () => deck.slides.length,
+      go: (i) => deck.go(i), index: () => deck.cur.index,
+      link: (id, i) => `#/${i + 1}`,
+      name: (id, i) => [id, i + 1],
+      title: (i) => plain(deck.slides[i].slide.title),
+      heading: () => doc.querySelector('.page h1')?.textContent.trim(),
+      hasPicture: () => doc.getElementById('deck')?.dataset.layout === 'scene',
+    };
+  }
+  return null;
+}
+const ready = async (frame, hash) => { const win = await load(frame, hash); return { win, drive: await until(() => driverFor(win), 10000) }; };
+
+// ---------- Waiting for a move to finish ----------
+const rawPicture = (win) => (win.document.querySelector('svg.scene')?.getAttribute('viewBox') || '') +
+  [...win.document.querySelectorAll('.actor')].map((a) => a.getAttribute('transform') + a.style.opacity).join('|');
+async function settle(win) {
+  await sleep(80);
+  if (win.__stagesBusy) {
+    let calm = 0;
+    await until(() => (calm = win.__stagesBusy() ? 0 : calm + 1) >= 2, 12000, 70);
+  } else { // an engine copy without the busy signal: wait until the picture has stood still for a while
+    let last = '', since = performance.now();
+    await until(() => { const s = rawPicture(win); if (s !== last) { last = s; since = performance.now(); } return performance.now() - since > 1400; }, 12000, 100);
+  }
+  await sleep(450); // CSS fades: rings, cards, table values
+}
+
+// ---------- Reading the picture ----------
+const shown = (win) => [...win.document.querySelectorAll('.actor')].filter((a) => a.style.display !== 'none' && +a.style.opacity > 0.5 && win.getComputedStyle(a).display !== 'none');
+/** What is on stage, in which state and where: the same for a step however it was reached. */
+function pictureOf(win) {
+  const o = {};
+  for (const a of shown(win)) {
+    const m = /translate\(([-\d.e]+)[ ,]+([-\d.e]+)\)/.exec(a.getAttribute('transform') || '');
+    const state = [...a.classList].filter((c) => c.startsWith('is-')).sort().join('.');
+    o[a.dataset.actor] = `${state}@${m ? `${Math.round(m[1])},${Math.round(m[2])}` : ''}`;
+  }
+  return o;
+}
+const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((id) => a[id] !== b[id]);
+const labelsOf = (win) => shown(win).filter((a) => a.matches('.callout, .tag')).map((a) => ({
+  text: a.querySelector('text')?.textContent.trim() || a.dataset.actor,
+  callout: a.matches('.callout'),
+  r: a.querySelector('.callout__pill, .tag__pill')?.getBoundingClientRect(),
+})).filter((l) => l.r);
+const shrunk = (win) => labelsOf(win).filter((l) => l.callout && l.r.height < 22).map((l) => l.text);
+/** How many lines the text of `el` takes. */
+function lines(el) {
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
+  const tops = [...range.getClientRects()].filter((c) => c.width > 1).map((c) => c.top).sort((a, b) => a - b);
+  return tops.filter((t, i) => !i || t - tops[i - 1] > 10).length;
+}
+
+// ---------- One step, measured ----------
+function measure(win, size, where, { picture = true } = {}) {
+  const doc = win.document, wide = size[0] >= 900;
+  const P = (t) => add('problem', size, where, t), N = (t) => add('note', size, where, t);
+
+  const side = doc.documentElement.scrollWidth - win.innerWidth;
+  if (side > 1) P(`the page scrolls sideways by ${side} px`);
+  const stray = /\bNaN\b|\bundefined\b|\[object Object\]/.exec(doc.body.innerText);
+  if (stray) P(`the page shows the text "${stray[0]}"`);
+
+  const host = doc.querySelector('.stage__host');
+  if (host && picture && wide) { // on a phone side labels are hidden and box labels are allowed to crowd
+    const box = host.getBoundingClientRect(), labels = labelsOf(win);
+    const off = labels.filter(({ r }) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1);
+    if (off.length) P(`${off.length === 1 ? 'a label is' : `${off.length} labels are`} partly off the picture: ${quote(off.map((l) => l.text))}`);
+    const hits = [];
+    labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
+      if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) hits.push(`${a.text} / ${b.text}`);
+    }));
+    if (hits.length) P(`labels overlap: ${quote(hits)}`);
+    const small = shrunk(win);
+    if (small.length) P(`${small.length === 1 ? 'a label is' : 'labels are'} drawn shrunk: ${quote(small)}`);
+    if (!shown(win).some((a) => a.classList.contains('is-active') || a.classList.contains('is-found'))) N('nothing in the picture is highlighted');
+  }
+
+  const rail = doc.querySelector('.rail');
+  const tall = rail && wide && win.getComputedStyle(rail).display !== 'contents' ? Math.max(0, rail.scrollHeight - rail.clientHeight - 1) : 0;
+  const nextLabel = doc.querySelector('[data-next-label]');
+  if (nextLabel && wide && lines(nextLabel) > 1) P(`the Next button's label takes ${lines(nextLabel)} lines: "${nextLabel.textContent.trim()}"`);
+
+  for (const el of doc.querySelectorAll('.deck__text .page > *')) { // a presentation's words
+    const r = el.getBoundingClientRect();
+    if (r.width && (r.left < -1 || r.right > win.innerWidth + 1 || r.top < -1 || r.bottom > win.innerHeight + 1)) P(`text runs off the slide: "${el.textContent.trim().slice(0, 50)}"`);
+  }
+  return { tall };
+}
+
+/** Errors the page collected since it loaded (serve.py puts the collector in). */
+function collect(win, size) {
+  for (const { kind, text } of win.__checkLog || []) {
+    if (kind !== 'load') add('problem', size, 'while running', `${kind === 'console' ? 'console error' : 'script error'}: ${text}`);
+    else if (text.startsWith(location.origin)) add('problem', size, 'while loading', `a file did not load: ${text.slice(location.origin.length)}`);
+    else add('note', size, 'while loading', `could not be fetched from the network (fine if you are offline): ${text.split('?')[0]}`);
+  }
+}
+
+// ---------- The walk: every step of every lesson (or every slide) at one size ----------
+const covered = { kind: '', units: 0, steps: 0 };
+async function walk(frame, size, design) {
+  const tell = (t) => { frame.caption.textContent = `${size.join('×')}  ${t}`; };
+  let { win, drive } = await ready(frame);
+  if (!drive) {
+    await sleep(3000);
+    measure(win, size, 'the page', { picture: false });
+    collect(win, size);
+    if (design) add('note', size, 'the page', win.bench
+      ? 'this is a 3D bench: its controls and action button are not exercised here, only loading, sideways scroll and stray text (see stage-3d.md for checking by script)'
+      : 'no lesson or presentation handle was found (window.__primer or window.__deck): only loading, sideways scroll and stray text were checked');
+    return tell('done');
+  }
+  const only = Q.get('only');
+  const units = drive.units().filter((id) => !only || id === only);
+  if (design) Object.assign(covered, { kind: drive.kind, word: drive.word, units: units.length });
+
+  for (const id of units) {
+    if (!await drive.open(id)) { add('problem', size, id, 'it did not open'); continue; }
+    await settle(win);
+    const n = drive.count(), seen = [], tall = [];
+    // A step whose scene code throws is a finding, not the end of the check.
+    const threw = new Set();
+    const go = (i) => {
+      try { drive.go(i); return true; } catch (e) {
+        if (!threw.has(i)) add('problem', size, drive.name(id, i), `showing it stops with a script error: ${e.message}`);
+        threw.add(i);
+        return false;
+      }
+    };
+    if (design) covered.steps += n;
+    for (let i = 0; i < n; i++) {
+      tell(`${id} ${i + 1}/${n}`);
+      if (i && !go(i)) { seen.push(null); continue; }
+      if (i) await settle(win);
+      const where = drive.name(id, i), picture = drive.hasPicture();
+      if (drive.index() !== i || win.location.hash !== drive.link(id, i)) add('problem', size, where, `asked for ${drive.word} ${i + 1}, the page is at ${win.location.hash || 'no address'}`);
+      else if (drive.heading() !== drive.title(i)) add('problem', size, where, `the heading on screen is "${drive.heading()}", the ${drive.word}'s title is "${drive.title(i)}"`);
+      const { tall: over } = measure(win, size, where, { picture });
+      if (over) tall.push([i + 1, over]);
+      const now = picture ? { picture: pictureOf(win), camera: win.document.querySelector('svg.scene')?.getAttribute('viewBox') } : null;
+      if (design && now && seen[i - 1] && now.camera === seen[i - 1].camera && !differ(now.picture, seen[i - 1].picture).length) add('note', size, where, `the picture is the same as in the ${drive.word} before`);
+      seen.push(now);
+    }
+    // The right-hand column (text card, code, table) should fit without scrolling: a must at the design size.
+    if (tall.length) add(design ? 'problem' : 'note', size, id, `the right-hand column is up to ${Math.max(...tall.map((t) => t[1]))} px too tall and scrolls (${tall.length === n ? `every ${drive.word}` : `${drive.word}s ${tall.map((t) => t[0]).join(', ')}`}): cut words, code lines or table rows`);
+    if (!design || n < 2) continue;
+
+    // Backwards: a step must look the same whichever side you arrive from.
+    for (let i = n - 2; i >= 0; i--) {
+      tell(`${id} back to ${i + 1}`);
+      if (!go(i)) continue;
+      await settle(win);
+      const d = seen[i] && drive.hasPicture() ? differ(pictureOf(win), seen[i].picture) : [];
+      if (d.length) add('problem', size, drive.name(id, i), `coming back from the next ${drive.word}, it looks different from the first time: ${quote(d)}`);
+    }
+    // Quick presses: moves cut short must still end in the right place and at full size.
+    const to = Math.min(n - 1, 4);
+    tell(`${id} quick presses`);
+    for (let i = 1; i <= to; i++) { go(i); await sleep(90); }
+    for (const wait of [300, 650]) { await sleep(wait); go(to); } // the same step asked for again while its labels are still arriving
+    await settle(win);
+    if (seen[to] && !threw.has(to) && drive.hasPicture()) {
+      const d = differ(pictureOf(win), seen[to].picture);
+      if (d.length) add('problem', size, drive.name(id, to), `after pressing Next quickly it looks different from stepping slowly: ${quote(d)}`);
+      const small = shrunk(win);
+      if (small.length) add('problem', size, drive.name(id, to), `after pressing Next quickly ${small.length === 1 ? 'a label stays' : 'labels stay'} shrunk: ${quote(small)}`);
+    }
+    // A link straight to a middle step.
+    const mid = Math.floor(n / 2);
+    tell(`${id} link to ${mid + 1}`);
+    collect(win, size);
+    ({ win, drive } = await ready(frame, drive.link(id, mid)));
+    if (!drive) { add('problem', size, id, `the page did not start from a link to ${mid + 1}`); break; }
+    if (drive.kind === 'lesson') await until(() => drive.unit() === id, 8000);
+    await settle(win);
+    if (drive.unit() !== id || drive.index() !== mid) add('problem', size, drive.name(id, mid), `a link straight to it opens ${drive.word} ${drive.index() + 1} instead`);
+    else if (seen[mid] && drive.hasPicture()) {
+      const d = differ(pictureOf(win), seen[mid].picture);
+      if (d.length) add('problem', size, drive.name(id, mid), `opened from a link it looks different from stepping to it: ${quote(d)}`);
+    }
+  }
+  collect(win, size);
+  tell('done');
+}
+
+// ---------- The report ----------
+function report(hidden) {
+  // The same finding on several steps and at several sizes is one line.
+  const merged = [];
+  for (const f of findings) {
+    const [unit, step] = Array.isArray(f.where) ? f.where : [f.where, null];
+    let m = merged.find((x) => x.level === f.level && x.unit === unit && x.stepped === (step !== null) && x.text === f.text);
+    if (!m) merged.push(m = { level: f.level, unit, stepped: step !== null, text: f.text, steps: [], sizes: [] });
+    if (step !== null) m.steps.push(step);
+    if (!m.sizes.includes(f.size)) m.sizes.push(f.size);
+  }
+  const order = SIZES.map((x) => x.join('×'));
+  for (const m of merged) {
+    m.sizes.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const count = new Set(m.steps).size, word = `${covered.word}${count === 1 ? '' : 's'} ${ranges(m.steps)}`;
+    m.where = !m.stepped ? m.unit : covered.kind === 'lesson' ? `${m.unit}, ${word}` : word;
+  }
+  const line = (f) => `- ${f.where} [${f.sizes.join(', ')}]: ${f.text}`;
+  const problems = merged.filter((f) => f.level === 'problem'), notes = merged.filter((f) => f.level === 'note');
+  const what = covered.kind ? `${covered.units} ${covered.kind}${covered.units === 1 ? '' : 's'}, ${covered.steps} ${covered.word}s` : 'one page';
+  const summary = `Check done: ${problems.length} problem${problems.length === 1 ? '' : 's'}, ${notes.length} note${notes.length === 1 ? '' : 's'}`;
+  const text = [
+    `${summary}   (${ENTRY}: ${what}; window sizes ${SIZES.map((s) => s.join('×')).join(', ')})`,
+    hidden ? '\nThis window was hidden or covered for part of the run: moves were waited for, but the run was slow.' : '',
+    problems.length ? `\nPROBLEMS\n${problems.map(line).join('\n')}` : '',
+    notes.length ? `\nNOTES (look at each; not always wrong)\n${notes.map(line).join('\n')}` : '',
+    '\nCHECKED at every size: script and loading errors, sideways scroll, stray "NaN" or "undefined", the right step and heading,',
+    'labels off the picture or over each other, shrunk labels, the right-hand column fitting, the Next label on one line.',
+    `CHECKED at ${SIZES[0].join('×')}: stepping backwards, pressing Next quickly, and a link straight to a middle step all give the same picture.`,
+    'NOT CHECKED: whether the picture is right and readable, the dark theme, reduced motion, the packed single file,',
+    'a 3D model\'s controls, a presentation\'s notes and overview. For the look, open /__check?sheet and /__check?sheet&theme=dark.',
+  ].filter(Boolean).join('\n');
+  $('#report').textContent = text;
+  status(summary);
+  document.title = summary;
+  window.__check = { done: true, summary, problems, notes, covered, text };
+}
+
+// ---------- Saved settings: put back whatever the run changed (progress ticks, theme) ----------
+const snapshot = () => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)]));
+function restore(was) {
+  for (const k of Object.keys(localStorage)) if (!(k in was)) localStorage.removeItem(k);
+  for (const [k, v] of Object.entries(was)) if (localStorage.getItem(k) !== v) localStorage.setItem(k, v);
+}
+
+async function runCheck() {
+  const was = snapshot();
+  let hidden = document.visibilityState !== 'visible';
+  document.addEventListener('visibilitychange', () => { hidden = hidden || document.visibilityState !== 'visible'; });
+  const room = innerWidth - 28 - 10 * (SIZES.length - 1) - 2 * SIZES.length;
+  const scale = Math.min(1, room / SIZES.reduce((sum, s) => sum + s[0], 0));
+  status(`Walking ${ENTRY} at ${SIZES.length} window sizes. This takes a minute or two.`);
+  try {
+    await Promise.all(SIZES.map((size, i) => walk(makeFrame(size, scale, size.join('×')), size, i === 0)
+      .catch((e) => add('problem', size, 'the check itself', `stopped: ${e.message}`))));
+  } finally { restore(was); }
+  report(hidden);
+}
+
+// ---------- Sheet: every step side by side, for the eye ----------
+async function runSheet() {
+  const size = size2(Q.get('size') || '1440x900'), theme = Q.get('theme');
+  const cols = +Q.get('cols') || (size[0] < 700 ? 6 : 3);
+  const scale = Math.min(1, (innerWidth - 28 - 12 * cols) / cols / size[0]);
+  const was = snapshot();
+  const errors = [];
+  try {
+    if (theme) {
+      const prefix = /data-storage="([^"]+)"/.exec(await (await fetch(`/${ENTRY}`)).text())?.[1];
+      if (prefix) localStorage.setItem(`${prefix}:theme`, JSON.stringify(theme));
+    }
+    const lesson = Q.get('lesson');
+    const first = makeFrame(size, scale, '1');
+    const { win, drive } = await ready(first, lesson ? `#/${lesson}/1` : '');
+    if (!drive) { status('No lesson or presentation handle found: nothing to lay out.'); document.title = 'Sheet: nothing to show'; window.__check = { done: true, sheet: true, steps: 0 }; return; }
+    if (drive.kind === 'lesson' && lesson) await until(() => drive.unit() === lesson, 8000);
+    const id = drive.unit(), n = drive.count();
+    const what = `${n} ${drive.word}s${drive.kind === 'lesson' ? ` of ${id}` : ''} at ${size.join('×')}${theme ? `, ${theme} theme` : ''}`;
+    status(`Laying out ${what}…`);
+    first.caption.textContent = `1. ${drive.title(0)}`;
+    const rest = Array.from({ length: n - 1 }, (_, k) => ({ frame: makeFrame(size, scale, `${k + 2}. ${drive.title(k + 1)}`), hash: drive.link(id, k + 1) }));
+    const wins = [win, ...(await Promise.all(rest.map(async ({ frame, hash }) => (await ready(frame, hash)).win)))];
+    await Promise.all(wins.map(settle));
+    await sleep(600);
+    wins.forEach((w, i) => (w.__checkLog || []).filter((e) => e.kind !== 'load').forEach((e) => errors.push(`${drive.word} ${i + 1}: ${e.text}`)));
+    status(`${what}. Take one screenshot of this page and look at every cell.`);
+    $('#report').textContent = errors.length ? `ERRORS\n${errors.map((e) => `- ${e}`).join('\n')}` : '';
+    document.title = `Sheet ready: ${n} ${drive.word}s`;
+    window.__check = { done: true, sheet: true, steps: n, errors };
+  } finally { restore(was); }
+}
+
+(Q.has('sheet') ? runSheet() : runCheck()).catch((e) => {
+  status(`The check stopped: ${e.message}`);
+  document.title = 'Check stopped';
+  window.__check = { done: true, summary: `The check stopped: ${e.message}`, problems: [{ where: 'the check itself', text: e.message, sizes: [] }], notes: [] };
+});
+</script>
+</body>
+</html>
