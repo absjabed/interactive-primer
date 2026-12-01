@@ -1,0 +1,86 @@
+/* The fridge lesson's own stylesheet, loaded after css/app.css.
+   Everything the drawing adds to the starter is here: colour tokens for its
+   materials, then one short rule per material. The engine's classes (.form,
+   .shape, .pipe, .callout) are styled by app.css and only fed tokens here. */
+
+:root {
+  /* The cabinet is a light object in both themes (objects stay light on a dark
+     floor). Four refrigerant colours and one for air; none is near the accent. */
+  --pipe-hot: #d8353c; --pipe-hot-edge: #9e1f26;        /* hot gas, high pressure */
+  --pipe-mild: #ef922f; --pipe-mild-edge: #b5650f;      /* warm liquid, high pressure */
+  --pipe-cold: #2c5fd6; --pipe-cold-edge: #1b3d96;      /* cold liquid, low pressure */
+  --pipe-chill: #93b3ee; --pipe-chill-edge: #5578bd;    /* cold gas, low pressure */
+  --pipe-air: rgb(110 170 228 / 0.34); --pipe-air-edge: rgb(70 130 200 / 0.3);
+  --air-mark: #2f6fbf;
+  --heat: #e0562a; --heat-rim: #fff6ec;
+  --fr-foam: #f0e6c9; --fr-line: #47505c; --fr-rim: #8a7440; --fr-shade: #3d5878;
+  --fr-fresh: #f4f8fb; --fr-freezer: #dfecf9; --fr-liner: #9aa9b9;
+  --fr-plastic: #8fa1b3; --fr-glass: #a9cbe2; --fr-steel: #c3c9d1; --fr-dark: #2c3037; --fr-dark-line: #15181c;
+  --fr-copper: #c98247; --fr-copper-line: #8a5320; --fr-fin: #aab4c0; --fr-hole: #cfe0f0;
+  --fd-red: #d98a84; --fd-yellow: #ecd28a; --fd-green: #a9cf9a; --fd-milk: #fbfaf5; --fd-orange: #f0b676;
+  --fd-glass: #bfe0d4; --fd-amber: #c9a06a; --fd-card: #d9c3a3; --fd-blue: #a9c0e6; --fd-cream: #f3e7d3; --fd-ice: #e9f4fd;
+  --fd-line: #6b7480;
+}
+:root[data-theme="dark"] {
+  --pipe-hot: #f0424c; --pipe-hot-edge: #a8222c;
+  --pipe-mild: #f79a35; --pipe-mild-edge: #b5650f;
+  --pipe-cold: #2f66e6; --pipe-cold-edge: #1b3d96;
+  --pipe-chill: #9fbcf2; --pipe-chill-edge: #5578bd;
+  --heat: #ff7a45; --heat-rim: #2a1206;
+  --fr-foam: #e2d8bb; --fr-line: #2d333b; --fr-rim: #6a5a30;
+  --fr-fresh: #e9eef2; --fr-freezer: #cfdff0; --fr-liner: #7f8d9c;
+  --fr-hole: #bcd0e3;
+  --fr-dark: #434852; --fr-dark-line: #aab3c0; /* a black can on a dark floor needs a pale edge */
+  --pipe-air: rgb(110 170 228 / 0.42);
+}
+
+/* ---------- Tubes and air ---------- */
+.pipe--air { --flow-streak: var(--air-mark); --flow-arrow: var(--air-mark); --streak-time: 0.9s; }
+.pipe--air .pipe__shine { display: none; }
+.pipe--air .pipe__arrow { stroke: none; }
+.pipe--chill { --flow-arrow: #fff; }
+
+/* ---------- Cabinet, compressor can, the two spaces ---------- */
+.fr-cabinet, .fr-door { --form-fill: var(--fr-foam); --form-alpha: 1; --form-line: var(--fr-line); --form-rim: var(--fr-rim); --form-rim-alpha: 0.05; }
+.fr-can { --form-fill: var(--fr-dark); --form-alpha: 1; --form-line: var(--fr-dark-line); --form-rim: #000; --form-rim-alpha: 0.16; --form-light: #fff; --form-light-alpha: 0.3; --form-shade: #000; --form-shade-alpha: 0.4; }
+.fr-can .form__detail { stroke: #000; stroke-opacity: 0.75; stroke-width: 1.4px; }
+.fr-fresh { --shape-fill: var(--fr-fresh); --shape-line: var(--fr-liner); }
+.fr-freezer { --shape-fill: var(--fr-freezer); --shape-line: var(--fr-liner); }
+.fr-depth--back { fill: url(#fr-depth-back); } .fr-depth--top { fill: url(#fr-depth-top); }
+.fr-depth-stop { stop-color: var(--fr-shade); }
+.fr-drier { --shape-fill: var(--fr-copper); --shape-line: var(--fr-copper-line); }
+.fr-fan { --shape-fill: var(--fr-dark); --shape-line: var(--fr-dark-line); }
+.fr-thermo { --shape-fill: var(--fr-steel); --shape-line: var(--fr-line); }
+.fr-thermo .dial { fill: var(--fr-fresh); stroke: var(--fr-line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.fr-thermo .dial__hand { fill: none; stroke: var(--fr-line); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* ---------- Fittings and food: small parts drawn as plain SVG ---------- */
+.fittings path, .fittings rect, .fittings circle { vector-effect: non-scaling-stroke; }
+.fr-hole { fill: var(--fr-hole); stroke: var(--fr-liner); stroke-width: 1px; }
+.fr-gasket { fill: var(--fr-dark); }
+.fr-handle { fill: var(--fr-steel); stroke: var(--fr-line); stroke-width: 1.2px; stroke-linejoin: round; }
+.fr-foot, .fr-plate, .fr-relay { fill: var(--fr-dark); stroke: var(--fr-dark-line); stroke-width: 1px; }
+.fr-hub { fill: var(--fr-steel); }
+.fr-rubber { fill: var(--fr-line); }
+.fr-bracket { fill: var(--fr-line); }
+.fr-wires { fill: none; stroke: var(--fr-dark); stroke-width: 1.1px; stroke-opacity: 0.75; }
+.fr-glass { fill: var(--fr-glass); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-trim { fill: var(--fr-steel); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-plastic { fill: none; stroke: var(--fr-plastic); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: none !important; } /* a wall with real thickness: it grows with the zoom */
+.fr-rod { fill: var(--fr-plastic); } .fr-rodline { fill: none; stroke: var(--fr-plastic); stroke-width: 1.2px; }
+.fr-drawer { fill: color-mix(in oklab, var(--fr-glass) 28%, transparent); stroke: var(--fr-plastic); stroke-width: 1.3px; }
+.fr-panel { fill: var(--fr-steel); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-fins { fill: none; stroke: var(--fr-fin); stroke-width: 1px; }
+.fr-tank { fill: var(--fr-copper); stroke: var(--fr-copper-line); stroke-width: 1px; }
+.fr-lamp { fill: var(--fd-yellow); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-wire { fill: none; stroke: var(--fr-line); stroke-width: 1.3px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.food .fd { stroke: var(--fd-line); stroke-width: 0.9px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.fd-red { fill: var(--fd-red); } .fd-yellow { fill: var(--fd-yellow); } .fd-green { fill: var(--fd-green); } .fd-milk { fill: var(--fd-milk); }
+.fd-orange { fill: var(--fd-orange); } .fd-glass { fill: var(--fd-glass); } .fd-amber { fill: var(--fd-amber); } .fd-card { fill: var(--fd-card); }
+.fd-blue { fill: var(--fd-blue); } .fd-cream { fill: var(--fd-cream); } .fd-ice { fill: var(--fd-ice); } .fd-steel { fill: var(--fr-steel); } .fd-egg { fill: var(--fd-milk); }
+.fd-cap { fill: var(--fr-plastic); } .fd-label { fill: #fff; fill-opacity: 0.55; } .fd-hole { fill: var(--fd-amber); }
+.fd-stem, .fd-vein { fill: none; stroke: var(--fd-line); stroke-width: 0.9px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* ---------- Heat: wavy arrows. A pale rim keeps them readable over the drawing in both themes ---------- */
+.heat__line { fill: none; stroke: var(--heat); stroke-width: 2.6px; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 1.2px var(--heat-rim)); }
+.heat__head { fill: var(--heat); stroke: var(--heat); stroke-width: 1px; stroke-linejoin: round; }

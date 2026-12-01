@@ -33,6 +33,12 @@ starter-2d/
   js/engine/diagram.js  createDiagramScene: declarative nodes + links
   js/lessons/*.js       one module per lesson
   deck.html, css/deck.css, js/deck/*   presentation mode on the same engine: see deck.md
+
+example-fridge/         a worked lesson on a flat drawing of a real thing (§6); only its own files,
+                        laid over a copy of starter-2d to run: see its README.md
+  js/lessons/fridge-art.js   the drawing: measurements, outlines, tube routes, fittings
+  js/lessons/fridge.js       the lesson: numbers, camera stops, labels, steps
+  css/lesson.css             the drawing's colours and materials, linked after app.css
 ```
 
 Run with `python scripts/serve.py <path-to-starter> 4173` (ES modules do not load from `file://`). To hand over one file that does open from `file://`, pack the project with `scripts/bundle.py` (deck.md §7).
@@ -166,6 +172,8 @@ Keep `state` tiny and semantic (`{ lo, hi, mid, found }`), not coordinates. See 
 **Flat drawing of a real thing.** Use when the subject has a real form: a body, an organ, a plant, a machine, a building. The parts are in `js/engine/draw.js`. Nothing stands on the isometric floor: every part is written in plain screen coordinates (x right, y down, any unit you choose) and sits at the origin, and the camera moves between stops on that one drawing.
 
 *Choose the view first.* It is whichever flat view shows what the lesson is about: from the front (a body), from the side, or cut open (a machine, a building, an organ). Pick the one in which the lesson's key distinction can be seen: a refrigerator drawn from the front puts its hot coils visually inside the food space; cut through and seen from the side, inside and outside cannot be confused. For a hollow thing cut open, the walls are a `form` with their real thickness and each space inside is a `shape`. A part that would be edge-on in the chosen view (a coil that runs across the width) may be turned to face the reader: say so in the legend's note. Tell the reader in step 1 which view they are looking at.
+
+*A whole lesson to read.* `assets/example-fridge/` is the refrigerator from that example, finished: nine steps, six camera stops, about thirty labels, tubes that change colour along their length, heat arrows, and its own stylesheet for materials. The skeleton below is the short form of what it does. Take its method, not its picture.
 
 ```js
 import { createPlate, through, mirror, form, shape, pipe, callout, view, flat } from '../engine/draw.js';

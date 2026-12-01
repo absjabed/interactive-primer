@@ -71,6 +71,7 @@ skills/interactive-primer/
   references/            design approach, UI, motion, content rules, engine APIs, presentations
   assets/starter-2d/     diagram lessons (index.html) and presentations (deck.html), one shared engine
   assets/starter-3d/     3D hands-on lessons (three.js)
+  assets/example-fridge/ a worked lesson on a realistic drawing (a refrigerator cut open); runs on starter-2d
   scripts/serve.py       no-cache preview server
   scripts/bundle.py      packs a project into one HTML file
 guides/                  the readable source of the skill's references, numbered 01–06
@@ -91,12 +92,14 @@ The guides explain the method in full:
 
 Three rounds of fresh Claude agents, each given only the installed skill and a plain request, built seven projects: a hash-table lesson, a two-lesson course on email, a 3D pulley lesson, and three presentations. All ran without console errors and passed their own browser checks; each round's findings were folded back into the skill. Five of those builds are in the [gallery](https://absjabed.github.io/interactive-primer/).
 
+A later round gave a fresh agent one line ("Make me an interactive lesson that shows how a refrigerator keeps food cold"). What it had to work around became version 1.3.0, and the lesson, rebuilt on that version, ships with the skill as the worked example of a realistic drawing.
+
 Known limits: text inside diagram boxes is small on phones (the formats are made for laptops and big screens); 3D files load three.js from a CDN, so they need a network; tested in Chromium only.
 
 ## Maintaining
 
 - Edit the guides, then run `python tools/sync_skill.py` to copy them into the skill's `references/` (cross-references are rewritten). `--check` reports drift; `--install` also refreshes a hand-installed copy.
-- After changing a starter, run `python tools/build_examples.py` to repack the starter examples on the Pages site.
+- After changing a starter or the fridge example, run `python tools/build_examples.py` to repack the examples on the Pages site that ship with the skill. `--assemble <folder>` also writes the fridge example there as a runnable project.
 - Bump `version` in `.claude-plugin/plugin.json` when you publish a change, so plugin users get it.
 
 ## Credits

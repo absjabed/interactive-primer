@@ -1,0 +1,2240 @@
+<!doctype html>
+<html lang="en" data-storage="fridge-primer">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>How a Fridge Works</title>
+  <meta name="description" content="Step through a cutaway refrigerator and watch it carry heat from the food to the kitchen." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='%231f8f84'/%3E%3C/svg%3E" />
+  <script>
+    // Settle the theme before first paint: the learner's choice, else the system's.
+    (function () {
+      var t;
+      try { t = JSON.parse(localStorage.getItem(document.documentElement.dataset.storage + ':theme')); } catch (e) {}
+      document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
+  <!-- For production, self-host these two variable fonts instead. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400..700&display=swap" rel="stylesheet" />
+  <style>
+/* Design tokens. Change a skin by editing this file only.
+   Rule of the system: warm neutrals + ink ramp + ONE accent. The accent means
+   "this is what the current step is about" and nothing else. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces: page < card < panel < stage */
+  --page: #f5f2ea;
+  --paper: #f8f6f0;
+  --paper-raised: #fbfaf6;
+  --paper-sunk: #e9e5da;
+  --line: #ddd8cb;
+  --line-strong: #c9c3b4;
+
+  /* Ink ramp */
+  --ink: #22252b;
+  --ink-2: #40444d;
+  --ink-3: #737781;
+  --ink-4: #a3a6ad;
+
+  /* Accent ramp, derived from one colour so a skin is a one-line change */
+  --accent: #1f8f84;
+  --on-accent: #fff;
+  --accent-deep: color-mix(in oklab, var(--accent) 86%, black);
+  --accent-300: color-mix(in oklab, var(--accent) 42%, var(--paper));
+  --accent-200: color-mix(in oklab, var(--accent) 28%, var(--paper));
+  --accent-100: color-mix(in oklab, var(--accent) 16%, var(--paper));
+  --accent-50: color-mix(in oklab, var(--accent) 8%, var(--paper));
+  --accent-ink: color-mix(in oklab, var(--accent) 60%, var(--ink));
+
+  /* Code block stays dark in both themes */
+  --code-bg: #262830;
+  --code-fg: #e8e6e0;
+  --code-dim: #8f93a3;
+  --code-kw: color-mix(in oklab, var(--accent) 55%, white);
+
+  /* Stage and objects */
+  --stage: var(--paper-raised);
+  --grid-line: #d8d2c3;
+  --obj-top: #fcfbf7;
+  --obj-left: #efece3;
+  --obj-right: color-mix(in oklab, var(--accent) 14%, #fbf8f1);
+  --obj-ink: #22252b;
+  --obj-paper: #f8f6f0;
+  /* Accent as it appears ON objects: mixed with the object colour, so it is
+     right in both themes (objects stay light when the page goes dark). */
+  --obj-accent-soft: color-mix(in oklab, var(--accent) 38%, var(--obj-top));
+  --obj-accent: color-mix(in oklab, var(--accent) 72%, var(--obj-top));
+  --out-top: #f1eee6;
+  --out-side: #e6e2d8;
+  --out-line: #b9b4a8;
+  --cast: #4a3d2a;
+  --cast-strength: 0.22;
+  /* Traffic beads on links: diameter, distance between beads, and the time a
+     bead takes to cover that distance (gap / time = speed, here about 120 px/s). */
+  --bead: color-mix(in oklab, var(--accent) 80%, white);
+  --bead-back: color-mix(in oklab, var(--accent) 30%, var(--obj-top));
+  --bead-rim: var(--obj-ink);
+  --bead-size: 10.5px;
+  --bead-gap: 46px;
+  --bead-time: 0.38s;
+  --tag-fill: var(--ink);
+  --tag-line: transparent;
+  --tag-text: var(--paper);
+
+  /* Flat drawing (js/engine/draw.js): a real thing drawn realistically.
+     form = the subject's outline, see-through by default (raise --form-alpha
+     for a solid thing); rim, light and shade paint its volume. */
+  --form-fill: #cfd8e3; --form-alpha: 0.34; --form-line: #8794a4;
+  --form-rim: #8a9bb2; --form-rim-alpha: 0.085;
+  --form-light: #ffffff; --form-light-alpha: 0.62;
+  --form-shade: #5b6f8e; --form-shade-alpha: 0.34;
+  /* Pipes: one pair per kind of flow, named by tone (--pipe-<tone> and
+     --pipe-<tone>-edge). Add a pair for every tone a lesson uses. Keep these
+     hues away from the accent: only the accent may mean "look here". */
+  --pipe-warm: #d8353c; --pipe-warm-edge: #9e1f26;
+  --pipe-cool: #4a66d6; --pipe-cool-edge: #2a3f9c;
+  --pipe-shine: rgba(255, 255, 255, 0.4);
+  --pipe-dim: rgba(0, 0, 0, 0.28); /* darkens the edge of a tube whose colour fades */
+  --flow-streak: #ffffff;
+  --flow-arrow: rgba(255, 255, 255, 0.92);
+
+  /* Role colours for nodes (top / side). Six are defined; use at most four in
+     one scene, and keep a role's colour the same in every lesson. Tone f is a
+     neutral: it looks close to the greyed-out state, so do not use both. Skip
+     any tone close to the accent's hue (tone a with a blue accent): only the
+     accent may mean "look here". */
+  --tone-a: #dce9f8; --tone-a-side: #b3cdea;
+  --tone-b: #dff0d6; --tone-b-side: #b6d9a5;
+  --tone-c: #fdebc8; --tone-c-side: #f3cf8d;
+  --tone-d: #ece2f6; --tone-d-side: #cfbde8;
+  --tone-e: #fbded3; --tone-e-side: #f0b7a2;
+  --tone-f: #ece7dc; --tone-f-side: #d9d1c2;
+
+  /* Shape */
+  --r-card: 14px;
+  --r-ctl: 8px;
+  --r-chip: 7px;
+  --shadow-card: 0 1px 0 #ffffffbf inset, 0 1px 2px #4a3a280a, 0 6px 14px -8px #4a3a281f;
+  --shadow-ctl: 0 1px 0 #fffc inset, 0 1px 2px #4a3a280d;
+  --shadow-pop: 0 2px 4px #4a3a280f, 0 30px 60px -22px #4a3a2873;
+
+  /* Type */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Motion (CSS side; the stage engine has its own presets in stage.js) */
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0c0d10;
+  --paper: #15161a;
+  --paper-raised: #1b1c21;
+  --paper-sunk: #25272d;
+  --line: #282a30;
+  --line-strong: #3a3d45;
+  --ink: #f1efe9;
+  --ink-2: #c7c4bd;
+  --ink-3: #8f8d87;
+  --ink-4: #66645f;
+  --code-bg: #101114;
+  --stage: #101114;
+  --grid-line: #22242a;
+  /* Objects stay light on a dark floor: the diagram is the same artwork in
+     both themes, which keeps contrast and halves the design work. */
+  --obj-top: #e7e4dc;
+  --obj-left: #d5d1c8;
+  --obj-right: color-mix(in oklab, var(--accent) 22%, #e9e3d8);
+  --obj-ink: #272a30;
+  --obj-paper: #f1efe9;
+  --obj-accent-soft: color-mix(in oklab, var(--accent) 38%, var(--obj-top));
+  --obj-accent: color-mix(in oklab, var(--accent) 72%, var(--obj-top));
+  --out-top: #9b9891;
+  --out-side: #86837d;
+  --out-line: #5c5a55;
+  --cast: #000;
+  --cast-strength: 0.45;
+  --bead: color-mix(in oklab, var(--accent) 68%, white);
+  --bead-rim: #f1efe9; /* pale ring, so a bead stands out on the dark floor */
+  --tag-fill: #1d1e23;
+  --tag-line: #868990;
+  --tag-text: #f1efe9;
+  --form-fill: #7f98b8; --form-alpha: 0.1; --form-line: #5d7aa3;
+  --form-rim: #8fb0dc; --form-rim-alpha: 0.055;
+  --form-light: #b9d2ff; --form-light-alpha: 0.12;
+  --form-shade: #02060f; --form-shade-alpha: 0.5;
+  --pipe-warm: #ff3d4a; --pipe-warm-edge: #b3202b;
+  --pipe-cool: #3f8cff; --pipe-cool-edge: #1f56b8;
+  --shadow-card: 0 1px 0 #ffffff09 inset, 0 10px 24px -14px #000000b3;
+  --shadow-ctl: 0 1px 0 #ffffff0d inset, 0 1px 2px #0006;
+  --shadow-pop: 0 0 0 1px #00000080, 0 30px 70px -20px #000000d9;
+}
+
+/* Skins: set data-skin on <html>. Add your own by overriding a few tokens.
+   A skin's accent and fonts go in the plain block. Its page, paper, line and
+   ink colours go in a :not([data-theme="dark"]) block: a plain skin block has
+   the same weight as the dark theme and comes later, so it would keep a light
+   page (and dark ink) in dark mode. A skin that wants its own dark page adds a
+   [data-skin="…"][data-theme="dark"] block. */
+:root[data-skin="ember"] { --accent: #d2562f; }
+:root[data-skin="blueprint"] { --accent: #2f5fd0; --font-sans: var(--font-mono); }
+:root[data-skin="blueprint"]:not([data-theme="dark"]) {
+  --page: #f2f4f9; --paper: #f6f8fc; --paper-raised: #fbfcfe; --paper-sunk: #e3e8f2;
+  --line: #d5dbe8; --line-strong: #bcc5d8; --grid-line: #d3daea;
+}
+:root[data-skin="field"] { --accent: #c8661d; }
+:root[data-skin="field"]:not([data-theme="dark"]) {
+  --page: #f1e9d8; --paper: #f5eedf; --paper-raised: #f9f3e6; --paper-sunk: #e4d9c3;
+  --line: #d6c9b0; --line-strong: #bfb094; --grid-line: #d9ccb3;
+  --ink: #1f3327; --ink-2: #33473a;
+}
+</style>
+  <style>
+/* Shell + scene styles. Colours come from tokens.css only. */
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 15px/1.4 var(--font-sans);
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eyebrow { font-size: 11.5px; font-weight: 680; letter-spacing: 0.075em; text-transform: uppercase; color: var(--ink-3); }
+kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink-3); }
+
+/* ---------- Frame: a fixed, non-scrolling app like an IDE ---------- */
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
+.topbar { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--line); }
+.brand { font-size: 19px; font-weight: 780; letter-spacing: -0.035em; }
+.brand mark { background: var(--accent-200); color: var(--accent-ink); padding: 1px 7px; border-radius: 6px; margin-left: 4px; }
+.topbar__spacer { flex: 1; }
+.icon-btn { width: 40px; height: 40px; display: grid; place-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-ctl); box-shadow: var(--shadow-ctl); }
+.icon-btn:hover { border-color: var(--line-strong); }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn svg { transition: transform 0.45s var(--ease-pop); }
+.theme-btn:hover svg { transform: rotate(-18deg); }
+
+/* ---------- Theme change ----------
+   js/theme.js opens the new theme as a circle growing out of the toggle. The
+   browser's default cross-fade is switched off so only that reveal plays.
+   Without the View Transitions API, colours ease across instead (.is-theming). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.is-theming, .is-theming *, .is-theming *::before, .is-theming *::after {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease, stroke 0.45s ease, box-shadow 0.45s ease !important;
+}
+.menu-btn { display: none; }
+
+.workspace {
+  display: grid; gap: 14px; padding: 12px; min-height: 0;
+  grid-template-columns: clamp(240px, 15vw, 276px) minmax(0, 1fr) clamp(360px, 24vw, 440px);
+}
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+.panel { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 12px; }
+
+/* ---------- Sidebar: course tree ---------- */
+.side { display: flex; flex-direction: column; min-height: 0; }
+.side__head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 10px 8px; }
+.side__head b { font-size: 16px; font-weight: 750; }
+.side__head span { font-size: 12px; color: var(--ink-3); }
+.tree { flex: 1; overflow-y: auto; padding: 0 4px; }
+.tree details > summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 35px; padding: 0 8px; border-radius: var(--r-ctl); font-size: 13.8px; font-weight: 560; cursor: pointer; }
+.tree details > summary::-webkit-details-marker { display: none; }
+.tree details > summary::before { content: "›"; width: 10px; color: var(--ink-3); transition: transform 0.2s; }
+.tree details[open] > summary::before { transform: rotate(90deg); }
+.tree summary:hover, .tree a:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.tree summary span { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tree a { display: flex; align-items: center; height: 33px; margin-left: 18px; padding: 0 10px; border-radius: var(--r-ctl); border-left: 1px solid var(--line); border-top-left-radius: 0; border-bottom-left-radius: 0; font-size: 13.8px; color: var(--ink-2); text-decoration: none; }
+.tree a[aria-current="page"] { background: var(--accent-100); color: var(--accent-ink); font-weight: 620; border-left-color: var(--accent); }
+.tree a.is-done::after { content: "✓"; margin-left: auto; color: var(--accent); }
+.progress { margin: 8px 4px 4px; padding: 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 620; }
+.meter { flex: 1; height: 6px; background: var(--paper-sunk); border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.5s var(--ease-settle); }
+
+/* ---------- Lesson card: header, stage, step rail ---------- */
+.lesson { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; min-height: 0; }
+.lesson__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.lesson__head h1 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; }
+.lesson__head p { margin: 4px 0 0; color: var(--ink-3); font-size: 14px; }
+.lesson__trail { text-align: right; white-space: nowrap; }
+.lesson__trail b { font-size: 14px; }
+.stage { position: relative; flex: 1; min-height: 300px; overflow: hidden; background: var(--stage); isolation: isolate; }
+.stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, var(--stage) 100%); }
+.stage__host, .stage__host svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.steps { padding: 12px 16px 13px; }
+.steps__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.steps__list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; padding: 3px 18px;
+  /* soft edges, so a long rail fades out instead of cutting a label in half */
+  mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+.steps__item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 104px; padding: 0 6px; background: none; border: 0; font-size: 12.8px; font-weight: 500; color: var(--ink-3); }
+.steps__item::before { content: ""; position: absolute; top: 14px; left: -50%; width: 100%; height: 1.5px; background: var(--line-strong); }
+.steps__item:first-child::before { display: none; }
+.steps__item i { position: relative; z-index: 1; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--paper-raised); font: 620 13px var(--font-sans); font-style: normal; color: var(--ink-2); transition: background-color 0.25s, border-color 0.25s, color 0.25s, box-shadow 0.25s; }
+.steps__item.is-done::before, .steps__item.is-active::before { background: var(--accent); }
+.steps__item.is-done i { border-color: var(--accent); background: var(--accent-100); color: var(--accent-ink); }
+.steps__item.is-active { color: var(--ink); font-weight: 680; }
+.steps__item.is-active i { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 3px var(--accent-100); }
+
+/* ---------- Right rail: step card, code, facts ---------- */
+.rail { display: flex; flex-direction: column; gap: 14px; overflow: hidden auto; min-height: 0; }
+.rail > * { flex: none; }
+.rail > .card { padding: 16px 18px; }
+.step-card__top { display: flex; justify-content: space-between; align-items: center; }
+.chip { font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; padding: 3px 8px; border-radius: var(--r-chip); background: var(--accent-100); color: var(--accent-ink); }
+.step-card__pages { display: grid; margin: 8px 0 14px; }
+.step-card__page { grid-area: 1 / 1; visibility: hidden; opacity: 0; } /* all pages share one cell: the card never changes height */
+.step-card__page.is-current { visibility: visible; opacity: 1; animation: page-in 0.32s var(--ease-settle) 0.08s both; }
+.step-card__page h2 { margin: 0 0 8px; font-size: 21px; font-weight: 780; letter-spacing: -0.032em; }
+.step-card__page p { margin: 0 0 9px; font-size: 14.2px; line-height: 21px; color: var(--ink-2); }
+.step-card__page code { font: 500 12.5px var(--font-mono); background: var(--paper-sunk); padding: 1px 5px; border-radius: 5px; }
+.note { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-50); border: 1px solid var(--accent-200); font-size: 13.3px; line-height: 19px; }
+.note b { display: block; font-size: 10.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--accent-ink); }
+.step-card__nav { display: flex; gap: 8px; }
+.btn { height: 40px; padding: 0 14px; border-radius: var(--r-ctl); border: 1px solid var(--line-strong); background: var(--paper-raised); font-size: 14px; font-weight: 620; box-shadow: var(--shadow-ctl); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn--primary { flex: 1; display: flex; justify-content: space-between; align-items: center; background: var(--accent); border-color: var(--accent-deep); color: var(--on-accent); }
+.btn--primary:hover { background: var(--accent-deep); }
+/* A long "Next: …" label wraps to two lines inside the same 40px, so the card never changes height. */
+.btn--primary { gap: 10px; text-align: left; line-height: 1.15; }
+
+.code-card { padding: 0 !important; overflow: hidden; }
+.code-card h3, .facts h3 { margin: 0; font-size: 17.5px; font-weight: 750; letter-spacing: -0.032em; }
+.code-card h3 { padding: 14px 18px; }
+.code { margin: 0; padding: 10px 0; max-height: 220px; overflow: auto; background: var(--code-bg); color: var(--code-fg); font: 470 12.3px/19.8px var(--font-mono); }
+.code__line { display: block; padding-left: calc(var(--indent) * 1ch + 46px); border-left: 2px solid transparent; position: relative; transition: opacity 0.3s, background-color 0.3s; }
+.code__line::before { content: attr(data-n); position: absolute; left: 12px; color: var(--code-dim); opacity: 0.6; }
+.code.has-focus .code__line { opacity: 0.42; }
+.code.has-focus .code__line.is-focus { opacity: 1; border-left-color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
+.tok-kw { color: var(--code-kw); }
+.tok-com { color: var(--code-dim); }
+
+.facts dl { margin: 10px 0 0; }
+.facts__row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 8px; font-size: 14px; font-weight: 620; transition: background-color 0.3s; }
+.facts__row small { font-weight: 440; color: var(--ink-3); }
+.facts__row dd { margin: 0 0 0 auto; min-width: 26px; text-align: center; padding: 2px 7px; border-radius: var(--r-chip); background: var(--paper-sunk); font: 620 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.facts__row.is-active { background: var(--accent-100); }
+.facts__row.is-active dd { background: var(--accent); color: var(--on-accent); }
+.facts__row dd.is-text { font: 600 13px var(--font-sans); } /* words, not numbers */
+.facts__row dd.is-changed { animation: fact-in 0.45s var(--ease-settle) 0.3s both; }
+.facts p { margin: 8px 0 0; font-size: 13px; color: var(--ink-3); }
+
+/* ---------- Scene ---------- */
+.scene { font-family: var(--font-sans); }
+.s-grid { fill: none; stroke: var(--grid-line); stroke-width: 1; }
+.s-ink { stroke: var(--obj-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.f-ink { fill: var(--obj-ink); }
+.f-top { fill: var(--obj-top); }
+.f-left { fill: var(--obj-left); }
+.f-right { fill: var(--obj-right); }
+.p-accent { fill: var(--accent); }
+.shadow { fill: var(--cast); fill-opacity: var(--cast-strength); stroke: none; } /* fill-opacity, not opacity: the stage writes opacity inline to fade the shadow as its object lifts */
+.actor path, .actor rect, .actor circle { transition: fill 0.4s, stroke 0.4s; }
+.hatch { transition: opacity 0.4s; pointer-events: none; }
+.t-face { font-size: 22px; font-weight: 750; text-anchor: middle; dominant-baseline: central; fill: var(--obj-ink); }
+.t-caption { font-size: 12px; font-weight: 600; letter-spacing: 0.13em; text-anchor: middle; dominant-baseline: central; fill: var(--obj-paper); text-transform: uppercase; }
+
+.block .hatch { opacity: 0; }
+/* Object states mix the accent with the OBJECT colour (--obj-accent*), not with
+   the page: objects stay light in the dark theme, so the page ramp would turn
+   them dark under dark text. */
+.block.is-active .f-top { fill: var(--obj-accent-soft); }
+.block.is-active .hatch, .block.is-found .hatch { opacity: 1; }
+.block.is-found .f-top { fill: var(--obj-accent); }
+.block.is-out .f-top { fill: var(--out-top); }
+.block.is-out .f-left, .block.is-out .f-right { fill: var(--out-side); }
+.block.is-out .s-ink { stroke: var(--out-line); }
+.block.is-out .t-face { fill: var(--out-line); }
+
+/* Array slots and their index numbers: indexedSlab() and slot() */
+.t-index { font: 700 15px var(--font-mono); text-anchor: middle; dominant-baseline: central; fill: var(--obj-paper); }
+.slot .f-slot { fill: var(--obj-left); }
+.slot .s-slot { stroke: var(--line-strong); stroke-width: 1.2; stroke-linejoin: round; transition: fill 0.4s, stroke 0.4s; }
+:root[data-theme="dark"] .slot .s-slot { stroke: var(--out-line); }
+.slot.is-active .f-slot { fill: var(--obj-accent-soft); }
+.slot.is-active .s-slot { stroke: var(--accent); stroke-width: 2.2; }
+
+.node .f-tone { fill: var(--tone); }
+.node .f-tone-mid { fill: var(--tone-side); }
+.node .f-tone-deep { fill: color-mix(in oklab, var(--tone-side) 82%, var(--obj-ink)); }
+.tone-a { --tone: var(--tone-a); --tone-side: var(--tone-a-side); }
+.tone-b { --tone: var(--tone-b); --tone-side: var(--tone-b-side); }
+.tone-c { --tone: var(--tone-c); --tone-side: var(--tone-c-side); }
+.tone-d { --tone: var(--tone-d); --tone-side: var(--tone-d-side); }
+.tone-e { --tone: var(--tone-e); --tone-side: var(--tone-e-side); }
+.tone-f { --tone: var(--tone-f); --tone-side: var(--tone-f-side); }
+/* Soft solid: one outline, light from the back, shade towards the floor. */
+.node .edge { fill: none; stroke-width: 1.8; }
+.node .shade { pointer-events: none; }
+.node .shade--face { fill: #2a1c08; opacity: 0.07; }
+.node .sheen { pointer-events: none; }
+.node .rim { fill: none; stroke: #fff; stroke-opacity: 0.72; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.node .ring { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linejoin: round; opacity: 0; transition: opacity 0.4s; }
+.node.is-out { --tone: var(--out-top); --tone-side: var(--out-side); }
+.node.is-out .edge { stroke: var(--out-line); }
+.node.is-out .sheen, .node.is-out .rim { opacity: 0.4; }
+.node.is-active .ring, .node.is-found .ring { opacity: 1; }
+.node.is-found .f-tone { fill: var(--obj-accent-soft); } /* holds the result */
+.t-node { font-size: 13px; font-weight: 800; text-anchor: middle; fill: var(--obj-ink); }
+.t-node-sub { font-size: 10.5px; font-weight: 600; }
+
+.s-lead { stroke: var(--tag-fill); stroke-width: 1.4; }
+.tag__dot { fill: var(--tag-fill); }
+.tag__pill { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: 1; }
+.t-tag { font-size: 12.5px; font-weight: 500; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
+.tag--accent .tag__pill, .tag--accent .tag__dot { fill: var(--accent); }
+.tag--accent .s-lead { stroke: var(--accent); }
+.tag--accent .t-tag { fill: var(--on-accent); }
+.tag--quiet .tag__pill { fill: var(--paper-sunk); }
+.tag--quiet .t-tag { fill: var(--ink-2); }
+.tag--quiet .s-lead, .tag--quiet .tag__dot { stroke: var(--ink-4); fill: var(--ink-4); }
+
+.link__line { fill: none; stroke: var(--ink); stroke-width: 1.9; stroke-linecap: round; }
+.link--dashed .link__line { stroke-dasharray: 5 4.5; }
+/* Traffic: outlined beads running along the link. Each bead is a zero-length
+   dash with a round cap, so its diameter is the stroke width; the rim is the
+   same dash drawn wider underneath. Size, gap and speed are tokens. */
+.link .link__bead-rim, .link .link__bead { fill: none; stroke-linecap: round; stroke-dasharray: 0.01 var(--bead-gap); opacity: 0; transition: opacity 0.3s; }
+.link .link__bead-rim { stroke: var(--bead-rim); stroke-width: calc(var(--bead-size) + 3.2px); }
+.link .link__bead { stroke: var(--bead); stroke-width: var(--bead-size); }
+.link.is-flowing .link__bead-rim, .link.is-flowing .link__bead { opacity: 1; animation: flow var(--bead-time) linear infinite; }
+.link.is-flowing.is-back .link__bead-rim, .link.is-flowing.is-back .link__bead { animation-direction: reverse; }
+.link.is-back .link__bead { stroke: var(--bead-back); }
+/* A rush: the same speed, nearly three times as many beads on the arrow. */
+.link.is-rush { --bead-gap: 17px; --bead-time: 0.14s; }
+.link.is-out .link__line { stroke: var(--ink-4); }
+:root[data-theme="dark"] .link__line { stroke: var(--ink-2); }
+:root[data-theme="dark"] #st-head path { fill: var(--ink-2); }
+
+/* ---------- Flat drawing (js/engine/draw.js) ---------- */
+.stage.is-plate .floor { fill: none; } /* a drawing of a real thing stands on no floor pattern */
+.stage.is-plate::after { background: radial-gradient(ellipse at center, transparent 74%, var(--stage) 100%); } /* the drawing fills the stage: keep its corners clear */
+.stage.is-plate--clear::after { display: none; } /* createPlate({ vignette: false }): a solid, light subject up close */
+/* The panel is a column: label chip (narrow screens), picture, colour key. The
+   picture gets what is left, so nothing ever lies on top of it. */
+.stage.is-plate { display: flex; flex-direction: column; }
+.stage.is-plate .stage__host { position: relative; inset: auto; flex: 1; min-height: 0; height: auto; }
+.form__fill { fill: var(--form-fill); fill-opacity: var(--form-alpha); }
+.form__rim { fill: none; stroke: var(--form-rim); stroke-opacity: var(--form-rim-alpha); stroke-linejoin: round; }
+.form__light { fill: var(--form-light); fill-opacity: var(--form-light-alpha); }
+.form__groove { fill: none; stroke: var(--form-shade); stroke-opacity: var(--form-shade-alpha); stroke-linecap: round; stroke-linejoin: round; }
+.form__shadow { fill: var(--form-shade); fill-opacity: var(--form-shade-alpha); }
+.form__edge { fill: none; stroke: var(--form-line); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.form__detail { fill: none; stroke: var(--form-line); stroke-opacity: 0.4; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* An inner region. Give each kind a class that sets --shape-fill and --shape-line. */
+.shape__fill { fill: var(--shape-fill, var(--paper-sunk)); }
+.shape__detail { fill: none; stroke: var(--shape-line, var(--form-line)); stroke-opacity: 0.55; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.shape__edge { fill: none; stroke: var(--shape-line, var(--form-line)); stroke-width: 1.3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.shape__ring { fill: none; stroke: var(--accent); stroke-width: 3.2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; transition: opacity 0.4s; }
+.shape__halo { fill: none; stroke: var(--accent); stroke-width: 14px; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; transition: opacity 0.5s; }
+.shape.is-active .shape__ring, .shape.is-found .shape__ring { opacity: 1; }
+.shape.is-found .shape__halo { opacity: 0.25; }
+.shape.no-fill .shape__fill { fill: none; }
+/* cls 'is-zone': an invisible region that shows only its accent ring, to light a group of parts. */
+.shape.is-zone .shape__fill, .shape.is-zone .shape__edge { fill: none; stroke: none; }
+
+/* A tube that carries a flow. Its flow marks are quiet on purpose: thin light
+   streaks inside the tube and small arrowheads, so the drawing stays readable. */
+.pipe path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pipe__edge { stroke: var(--p-edge); }
+.pipe__body { stroke: var(--p-body); }
+.pipe__shine { stroke: var(--pipe-shine); }
+.pipe__cap { stroke: var(--p-body); stroke-opacity: 0.9; }
+.pipe__dim { stroke: var(--pipe-dim); }
+.pipe .pipe__glow { stroke: var(--accent); stroke-width: var(--glow-w, 12px); opacity: 0; transition: opacity 0.4s; }
+.pipe.is-active .pipe__glow { opacity: 0.36; }
+.pipe--toned { --flow-streak: var(--p-edge); --flow-arrow: var(--p-edge); }
+.pipe--toned .pipe__arrow { stroke: none; }
+.pipe { --streak-w: 1.6px; --streak-len: 7px; --streak-gap: 22px; --streak-time: 0.5s; } /* length, gap and width are re-set from the zoom by draw.js */
+.pipe .pipe__streak { stroke: var(--flow-streak); stroke-width: var(--streak-w); stroke-dasharray: var(--streak-len) var(--streak-gap); opacity: 0; transition: opacity 0.35s; }
+.pipe.is-flowing .pipe__streak { opacity: 0.95; animation: streak var(--streak-time) linear infinite; }
+.pipe .pipe__arrow { fill: var(--flow-arrow); stroke: var(--p-edge); stroke-width: 0.9px; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 0.35s; }
+.pipe.is-flowing .pipe__arrow { opacity: 1; }
+
+/* Callouts are drawn in screen px (draw.js keeps them one size at any zoom). */
+.callout__lead { fill: none; stroke: var(--tag-fill); stroke-width: 1.4px; stroke-linejoin: round; }
+.callout__dot { fill: var(--tag-fill); stroke: var(--stage); stroke-width: 1.4px; }
+.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: 1px; }
+.t-callout { font-size: 14.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
+.callout--accent .callout__pill, .callout--accent .callout__dot { fill: var(--accent); }
+.callout--accent .callout__lead { stroke: var(--accent); }
+.callout--accent .t-callout { fill: var(--on-accent); }
+.callout--quiet .callout__pill { fill: var(--paper-raised); stroke: var(--line-strong); }
+.callout--quiet .t-callout { fill: var(--ink-2); font-weight: 560; }
+.callout--quiet .callout__lead { stroke: var(--ink-4); }
+.callout--quiet .callout__dot { fill: var(--ink-3); }
+
+/* The step's label as a chip, for narrow stages where side labels do not fit (stage.say in draw.js). */
+.stage__say { display: none; }
+/* Colour key for the flows: a strip under the picture (lesson.legend). */
+.stage__legend { position: relative; z-index: 2; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 8px 14px; background: var(--paper); border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+.stage:not(.is-plate) .stage__legend { position: absolute; inset: auto 0 0 0; } /* a key on an isometric stage lies over its foot */
+.stage__legend:empty { display: none; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__dot { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--obj-ink); }
+.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; margin-left: auto; }
+
+/* ---------- Keyframes ---------- */
+@keyframes page-in { from { opacity: 0; transform: translateX(var(--slide, 24px)); } }
+@keyframes fact-in { from { opacity: 0; transform: translateY(5px) scale(0.9); } }
+@keyframes flow { to { stroke-dashoffset: calc(-1 * var(--bead-gap)); } }
+@keyframes streak { to { stroke-dashoffset: calc(-1 * (var(--streak-len) + var(--streak-gap))); } }
+@keyframes fresh-in { from { opacity: 0; transform: translateY(8px); } }
+/* `backwards`, not `both`: a lingering transform animation would become the
+   containing block for the fixed mobile nav bar inside the step card. */
+.is-fresh { animation: fresh-in 0.5s var(--ease-settle) backwards; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1259px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) clamp(320px, 37vw, 420px); }
+  .side { position: fixed; z-index: 20; inset: 0 auto 0 0; width: min(330px, 88vw); padding: 10px; background: var(--paper); border-right: 1px solid var(--line); transform: translateX(-104%); transition: transform 0.3s var(--ease-settle); }
+  .side.is-open { transform: none; box-shadow: var(--shadow-pop); }
+  .menu-btn { display: grid; }
+}
+@media (max-width: 899px) {
+  .app { height: auto; min-height: 100dvh; }
+  .workspace { display: flex; flex-direction: column; }
+  .lesson, .rail { display: contents; } /* interleave the two columns with `order` */
+  .lesson__head { order: 1; }
+  .lesson .stage { order: 2; position: sticky; top: 8px; z-index: 5; flex: none; height: clamp(250px, 46dvh, 520px); }
+  .step-card { order: 3; }
+  .steps { order: 4; }
+  .code-card { order: 5; }
+  .facts { order: 6; }
+  .lesson__head h1 { font-size: 27px; }
+  .lesson__head { padding: 0 4px; }
+  .workspace > *, .lesson > *, .rail > * { min-width: 0; }
+  .steps__hint { display: none; }
+  .callout { display: none; }
+  .stage__say:not(:empty) { display: block; position: relative; z-index: 2; flex: none; align-self: flex-start; margin: 8px 8px 0; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
+  .lesson .stage.is-plate { height: clamp(300px, 54dvh, 560px); } /* the chip and the key take two rows: give the picture room */
+  .stage__legend { gap: 3px 10px; padding: 6px 10px; font-size: 11px; }
+  .legend__note { font-size: 10.5px; margin-left: 0; }
+  .legend__dot { width: 9px; height: 9px; }
+}
+@media (max-width: 639px) {
+  .step-card__nav { position: fixed; z-index: 15; inset: auto 0 0 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in oklab, var(--page) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+  .workspace { padding-bottom: 76px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+  <style>
+/* The fridge lesson's own stylesheet, loaded after css/app.css.
+   Everything the drawing adds to the starter is here: colour tokens for its
+   materials, then one short rule per material. The engine's classes (.form,
+   .shape, .pipe, .callout) are styled by app.css and only fed tokens here. */
+
+:root {
+  /* The cabinet is a light object in both themes (objects stay light on a dark
+     floor). Four refrigerant colours and one for air; none is near the accent. */
+  --pipe-hot: #d8353c; --pipe-hot-edge: #9e1f26;        /* hot gas, high pressure */
+  --pipe-mild: #ef922f; --pipe-mild-edge: #b5650f;      /* warm liquid, high pressure */
+  --pipe-cold: #2c5fd6; --pipe-cold-edge: #1b3d96;      /* cold liquid, low pressure */
+  --pipe-chill: #93b3ee; --pipe-chill-edge: #5578bd;    /* cold gas, low pressure */
+  --pipe-air: rgb(110 170 228 / 0.34); --pipe-air-edge: rgb(70 130 200 / 0.3);
+  --air-mark: #2f6fbf;
+  --heat: #e0562a; --heat-rim: #fff6ec;
+  --fr-foam: #f0e6c9; --fr-line: #47505c; --fr-rim: #8a7440; --fr-shade: #3d5878;
+  --fr-fresh: #f4f8fb; --fr-freezer: #dfecf9; --fr-liner: #9aa9b9;
+  --fr-plastic: #8fa1b3; --fr-glass: #a9cbe2; --fr-steel: #c3c9d1; --fr-dark: #2c3037; --fr-dark-line: #15181c;
+  --fr-copper: #c98247; --fr-copper-line: #8a5320; --fr-fin: #aab4c0; --fr-hole: #cfe0f0;
+  --fd-red: #d98a84; --fd-yellow: #ecd28a; --fd-green: #a9cf9a; --fd-milk: #fbfaf5; --fd-orange: #f0b676;
+  --fd-glass: #bfe0d4; --fd-amber: #c9a06a; --fd-card: #d9c3a3; --fd-blue: #a9c0e6; --fd-cream: #f3e7d3; --fd-ice: #e9f4fd;
+  --fd-line: #6b7480;
+}
+:root[data-theme="dark"] {
+  --pipe-hot: #f0424c; --pipe-hot-edge: #a8222c;
+  --pipe-mild: #f79a35; --pipe-mild-edge: #b5650f;
+  --pipe-cold: #2f66e6; --pipe-cold-edge: #1b3d96;
+  --pipe-chill: #9fbcf2; --pipe-chill-edge: #5578bd;
+  --heat: #ff7a45; --heat-rim: #2a1206;
+  --fr-foam: #e2d8bb; --fr-line: #2d333b; --fr-rim: #6a5a30;
+  --fr-fresh: #e9eef2; --fr-freezer: #cfdff0; --fr-liner: #7f8d9c;
+  --fr-hole: #bcd0e3;
+  --fr-dark: #434852; --fr-dark-line: #aab3c0; /* a black can on a dark floor needs a pale edge */
+  --pipe-air: rgb(110 170 228 / 0.42);
+}
+
+/* ---------- Tubes and air ---------- */
+.pipe--air { --flow-streak: var(--air-mark); --flow-arrow: var(--air-mark); --streak-time: 0.9s; }
+.pipe--air .pipe__shine { display: none; }
+.pipe--air .pipe__arrow { stroke: none; }
+.pipe--chill { --flow-arrow: #fff; }
+
+/* ---------- Cabinet, compressor can, the two spaces ---------- */
+.fr-cabinet, .fr-door { --form-fill: var(--fr-foam); --form-alpha: 1; --form-line: var(--fr-line); --form-rim: var(--fr-rim); --form-rim-alpha: 0.05; }
+.fr-can { --form-fill: var(--fr-dark); --form-alpha: 1; --form-line: var(--fr-dark-line); --form-rim: #000; --form-rim-alpha: 0.16; --form-light: #fff; --form-light-alpha: 0.3; --form-shade: #000; --form-shade-alpha: 0.4; }
+.fr-can .form__detail { stroke: #000; stroke-opacity: 0.75; stroke-width: 1.4px; }
+.fr-fresh { --shape-fill: var(--fr-fresh); --shape-line: var(--fr-liner); }
+.fr-freezer { --shape-fill: var(--fr-freezer); --shape-line: var(--fr-liner); }
+.fr-depth--back { fill: url(#fr-depth-back); } .fr-depth--top { fill: url(#fr-depth-top); }
+.fr-depth-stop { stop-color: var(--fr-shade); }
+.fr-drier { --shape-fill: var(--fr-copper); --shape-line: var(--fr-copper-line); }
+.fr-fan { --shape-fill: var(--fr-dark); --shape-line: var(--fr-dark-line); }
+.fr-thermo { --shape-fill: var(--fr-steel); --shape-line: var(--fr-line); }
+.fr-thermo .dial { fill: var(--fr-fresh); stroke: var(--fr-line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.fr-thermo .dial__hand { fill: none; stroke: var(--fr-line); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* ---------- Fittings and food: small parts drawn as plain SVG ---------- */
+.fittings path, .fittings rect, .fittings circle { vector-effect: non-scaling-stroke; }
+.fr-hole { fill: var(--fr-hole); stroke: var(--fr-liner); stroke-width: 1px; }
+.fr-gasket { fill: var(--fr-dark); }
+.fr-handle { fill: var(--fr-steel); stroke: var(--fr-line); stroke-width: 1.2px; stroke-linejoin: round; }
+.fr-foot, .fr-plate, .fr-relay { fill: var(--fr-dark); stroke: var(--fr-dark-line); stroke-width: 1px; }
+.fr-hub { fill: var(--fr-steel); }
+.fr-rubber { fill: var(--fr-line); }
+.fr-bracket { fill: var(--fr-line); }
+.fr-wires { fill: none; stroke: var(--fr-dark); stroke-width: 1.1px; stroke-opacity: 0.75; }
+.fr-glass { fill: var(--fr-glass); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-trim { fill: var(--fr-steel); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-plastic { fill: none; stroke: var(--fr-plastic); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; vector-effect: none !important; } /* a wall with real thickness: it grows with the zoom */
+.fr-rod { fill: var(--fr-plastic); } .fr-rodline { fill: none; stroke: var(--fr-plastic); stroke-width: 1.2px; }
+.fr-drawer { fill: color-mix(in oklab, var(--fr-glass) 28%, transparent); stroke: var(--fr-plastic); stroke-width: 1.3px; }
+.fr-panel { fill: var(--fr-steel); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-fins { fill: none; stroke: var(--fr-fin); stroke-width: 1px; }
+.fr-tank { fill: var(--fr-copper); stroke: var(--fr-copper-line); stroke-width: 1px; }
+.fr-lamp { fill: var(--fd-yellow); stroke: var(--fr-liner); stroke-width: 0.8px; }
+.fr-wire { fill: none; stroke: var(--fr-line); stroke-width: 1.3px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.food .fd { stroke: var(--fd-line); stroke-width: 0.9px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.fd-red { fill: var(--fd-red); } .fd-yellow { fill: var(--fd-yellow); } .fd-green { fill: var(--fd-green); } .fd-milk { fill: var(--fd-milk); }
+.fd-orange { fill: var(--fd-orange); } .fd-glass { fill: var(--fd-glass); } .fd-amber { fill: var(--fd-amber); } .fd-card { fill: var(--fd-card); }
+.fd-blue { fill: var(--fd-blue); } .fd-cream { fill: var(--fd-cream); } .fd-ice { fill: var(--fd-ice); } .fd-steel { fill: var(--fr-steel); } .fd-egg { fill: var(--fd-milk); }
+.fd-cap { fill: var(--fr-plastic); } .fd-label { fill: #fff; fill-opacity: 0.55; } .fd-hole { fill: var(--fd-amber); }
+.fd-stem, .fd-vein { fill: none; stroke: var(--fd-line); stroke-width: 0.9px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* ---------- Heat: wavy arrows. A pale rim keeps them readable over the drawing in both themes ---------- */
+.heat__line { fill: none; stroke: var(--heat); stroke-width: 2.6px; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 1.2px var(--heat-rim)); }
+.heat__head { fill: var(--heat); stroke: var(--heat); stroke-width: 1px; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+  <div id="app" class="app"></div>
+  <noscript>This course needs JavaScript to draw its diagrams.</noscript>
+  <script type="module">
+const __m = {};
+__m["js/engine/iso.js"] = (() => {
+// Projection and shape helpers for the 2.5D stage.
+//
+// World space: x runs down-right, y runs down-left, z is straight up.
+// A 25 degree dimetric projection reads flatter and calmer than true 30 degree
+// isometric, and leaves more room for labels above objects.
+
+const ANGLE = (25 * Math.PI) / 180;
+const CX = Math.cos(ANGLE);
+const SY = Math.sin(ANGLE);
+
+/** World unit. Size everything as a multiple of U so scenes share one rhythm. */
+const U = 28;
+
+const r2 = (n) => Math.round(n * 100) / 100;
+
+/** World (x, y, z) to screen [sx, sy]. */
+function project(x, y, z = 0) {
+  return [r2((x - y) * CX), r2((x + y) * SY - z)];
+}
+
+const pt = (x, y, z) => project(x, y, z).join(' ');
+const poly = (pts) => 'M' + pts.map((p) => pt(...p)).join('L') + 'Z';
+
+/**
+ * Face paths for a box centred on its footprint, sitting on z = 0.
+ * Returns the three visible faces plus anchor points for labels.
+ *
+ * `r` rounds the vertical corners. Soft corners are a large part of why these
+ * diagrams read as friendly objects rather than CAD: use 6-14 on anything
+ * bigger than a small cube, and 0 only when a hard edge is the point.
+ */
+function prism({ w, d, h, r = 0 }) {
+  const a = w / 2;
+  const b = d / 2;
+  if (r > 0) return roundedPrism(a, b, h, Math.min(r, a, b));
+  return {
+    top: poly([[-a, -b, h], [a, -b, h], [a, b, h], [-a, b, h]]),
+    right: poly([[a, -b, h], [a, b, h], [a, b, 0], [a, -b, 0]]),
+    left: poly([[-a, b, h], [a, b, h], [a, b, 0], [-a, b, 0]]),
+    foot: poly([[-a, -b, 0], [a, -b, 0], [a, b, 0], [-a, b, 0]]),
+    centers: {
+      top: project(0, 0, h),
+      left: project(0, b, h / 2),
+      right: project(a, 0, h / 2),
+    },
+  };
+}
+
+// Rounded footprint, walked as an angle from -90 to 270 degrees around four
+// corner arcs. On screen the box's side is the band between the two points
+// where the outline turns back on itself: -45 degrees (far right) and 135
+// degrees (far left). The front corner (45 degrees) splits it into the right
+// and left faces so they can still be shaded differently.
+function roundedPrism(a, b, h, r) {
+  const STEP = 15;
+  // Corner k is centred here and sweeps from (k * 90 - 90) to (k * 90) degrees.
+  const centre = [[a - r, -b + r], [a - r, b - r], [-a + r, b - r], [-a + r, -b + r]];
+  const corner = (k, from = k * 90 - 90, to = k * 90) => {
+    const pts = [];
+    for (let deg = from; deg <= to; deg += STEP) {
+      const t = (deg * Math.PI) / 180;
+      pts.push([centre[k][0] + r * Math.cos(t), centre[k][1] + r * Math.sin(t)]);
+    }
+    return pts;
+  };
+  const band = (pts) => poly([...pts.map(([x, y]) => [x, y, h]), ...[...pts].reverse().map(([x, y]) => [x, y, 0])]);
+  const ring = [...corner(0), ...corner(1), ...corner(2), ...corner(3)];
+  return {
+    top: poly(ring.map(([x, y]) => [x, y, h])),
+    right: band([...corner(0, -45, 0), ...corner(1, 0, 45)]),
+    left: band([...corner(1, 45, 90), ...corner(2, 90, 135)]),
+    foot: poly(ring.map(([x, y]) => [x, y, 0])),
+    centers: {
+      top: project(0, 0, h),
+      left: project(0, b, h / 2),
+      right: project(a, 0, h / 2),
+    },
+  };
+}
+
+/**
+ * Path through screen points with every corner replaced by a small curve.
+ * Rounding on screen (not in the floor plan) softens ALL the corners of a
+ * drawn solid at once, top and bottom included, which is what gives a box the
+ * cushioned look of a moulded object.
+ */
+function roundPath(pts, r, closed = true) {
+  const n = pts.length;
+  const toward = (p, q, dist) => {
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const k = Math.min(dist, len / 2) / len;
+    return `${r2(p[0] + (q[0] - p[0]) * k)} ${r2(p[1] + (q[1] - p[1]) * k)}`;
+  };
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    if (!closed && (i === 0 || i === n - 1)) { d += `${i ? 'L' : 'M'}${r2(p[0])} ${r2(p[1])}`; continue; }
+    const before = pts[(i - 1 + n) % n], after = pts[(i + 1) % n];
+    d += `${i ? 'L' : 'M'}${toward(p, before, r)}Q${r2(p[0])} ${r2(p[1])} ${toward(p, after, r)}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+
+/**
+ * A "pillow" box: the same footprint and height as prism(), drawn as one soft
+ * silhouette with a rounded top face and no hard inner edges. Use it for
+ * things that are actors in a diagram (a server, a cache, a person's device);
+ * keep prism() for countable units such as array cells.
+ *
+ *   body   the whole outline (fill with the side colour, stroke with ink)
+ *   top    the top face
+ *   right  the right-hand face, for a faint shading overlay
+ *   rim    the front edge of the top face, for a highlight line
+ */
+const inward = (p, q, dist) => { const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0] + ((q[0] - p[0]) * dist) / len, p[1] + ((q[1] - p[1]) * dist) / len]; };
+
+function pillow({ w, d, h, r = 10 }) {
+  const a = w / 2;
+  const b = d / 2;
+  const back = project(-a, -b, h), right = project(a, -b, h), front = project(a, b, h), left = project(-a, b, h);
+  const rightFoot = project(a, -b, 0), frontFoot = project(a, b, 0), leftFoot = project(-a, b, 0);
+  return {
+    body: roundPath([back, right, rightFoot, frontFoot, leftFoot, left], r),
+    top: roundPath([back, right, front, left], r),
+    right: roundPath([front, right, rightFoot, frontFoot], r),
+    rim: roundPath([inward(left, front, r), front, inward(right, front, r)], r, false), // stops short of the rounded corners
+    foot: roundPath([project(-a, -b, 0), rightFoot, frontFoot, leftFoot], r),
+    centers: {
+      top: project(0, 0, h),
+      left: project(0, b, h / 2),
+      right: project(a, 0, h / 2),
+    },
+  };
+}
+
+/** SVG transform that lays text flat on a face. */
+const faceMatrix = {
+  left: ([tx, ty]) => `matrix(${r2(CX)} ${r2(SY)} 0 1 ${tx} ${ty})`,
+  right: ([tx, ty]) => `matrix(${r2(CX)} ${r2(-SY)} 0 1 ${tx} ${ty})`,
+  top: ([tx, ty]) => `matrix(${r2(CX)} ${r2(-SY)} ${r2(CX)} ${r2(SY)} ${tx} ${ty})`,
+};
+
+/** One diamond floor tile, used as an SVG <pattern>. */
+function floorTile() {
+  const w = r2(2 * U * CX);
+  const h = r2(2 * U * SY);
+  return { w, h, d: `M0 ${h / 2}L${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}Z` };
+}
+return { CX, SY, U, project, prism, roundPath, pillow, faceMatrix, floorTile };
+})();
+__m["js/engine/stage.js"] = (() => {
+// Retained-mode stage: keyed actors, tweened numeric props, auto-framing camera.
+//
+// The contract that makes lessons cheap to write:
+//   stage.add(id, {...})      register an actor once, hidden
+//   stage.set(targets)        describe where every visible actor should be NOW
+// Anything visible that is missing from `targets` fades out. Anything hidden
+// that appears in `targets` enters. Everything else tweens from where it is.
+// A step is therefore a full snapshot, never a list of animation commands.
+
+const { project, floorTile } = __m["js/engine/iso.js"];
+
+const NS = 'http://www.w3.org/2000/svg';
+
+const EASE = {
+  linear: (t) => t,
+  in: (t) => t * t,
+  out: (t) => 1 - (1 - t) ** 3,
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
+  back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, // overshoot, for pops
+  drop: (t) => t ** 2.3, // gravity, for things falling into place
+};
+
+/** Motion presets. Use these names in scene planners instead of raw numbers. */
+const MOTION = {
+  move: { dur: 560, ease: 'inOut' },
+  dropIn: { dur: 460, ease: 'drop', enter: { z: 120 }, land: 0.12 },
+  popIn: { dur: 360, ease: 'back', from: { s: 0.3 } },
+  popOut: { o: 0, s: 0.3, dur: 160, ease: 'in' },
+  lift: { dur: 300, ease: 'out' },
+  leave: { o: 0, dur: 260, ease: 'in' },
+  stagger: 80,
+  camera: 720,
+};
+
+// `arc` (px) lifts z by arc·sin(πt) during a move, so a
+// solid hops over its neighbours instead of sliding through them (motion.md §4.6).
+const MIN_REACH = 0.3; // how far a callout's leader may shorten before the camera zooms out instead
+const RESERVED = new Set(['delay', 'dur', 'ease', 'enter', 'from', 'land', 'cls', 'text', 'arc']);
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, maxZoom = 1.5 } = {}) {
+  const tile = floorTile();
+  host.innerHTML = `
+    <svg class="scene" role="img" aria-label="${label}">
+      <defs>
+        <filter id="st-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+        <!-- Light and shade for soft solids. White and black at low opacity, so
+             they sit on any role colour and need no per-colour gradients. -->
+        <linearGradient id="st-sheen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="st-shade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.35" stop-color="#2a1c08" stop-opacity="0"/><stop offset="1" stop-color="#2a1c08" stop-opacity="0.16"/>
+        </linearGradient>
+        <pattern id="st-hatch" width="5" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+          <rect class="p-accent" width="2.6" height="8"/>
+        </pattern>
+        <pattern id="st-grid" width="${tile.w}" height="${tile.h}" patternUnits="userSpaceOnUse">
+          <path class="s-grid" d="${tile.d}"/>
+        </pattern>
+        <marker id="st-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path class="f-ink" d="M0 0L10 5L0 10z"/>
+        </marker>
+      </defs>
+      <rect class="floor" x="-4000" y="-4000" width="8000" height="8000" fill="url(#st-grid)"/>
+      <g class="actors"></g>
+    </svg>`;
+  const svg = host.querySelector('svg');
+  const layer = svg.querySelector('.actors');
+  const actors = new Map();
+  let raf = 0;
+  let cam = { x: -300, y: -200, w: 600, h: 400, r: 1 };
+  let camTween = null;
+  let lastTargets = {};
+  let labelScale = 1;
+
+  /**
+   * @param id      unique key; the diff is by id
+   * @param markup  SVG string drawn around the actor's local origin
+   * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
+   * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
+   *                null = drawn in place, the camera ignores it (draw.js)
+   * @param hold    (reach) => [left, right, up, down] in SCREEN px around the
+   *                actor's point (signed offsets): room the camera keeps on
+   *                stage for a part that stays one size on screen at any zoom
+   *                (a callout). `reach` is 1, or less when the stage is too
+   *                narrow and leaders must shorten (stage.reach())
+   * @param draw    optional (actor, stage) => void, called every frame while live
+   *                (for links and anything that follows other actors)
+   */
+  function add(id, { markup = '', cls = '', layer: z = 1, size = [40, 60], hold = null, draw = null } = {}) {
+    const g = document.createElementNS(NS, 'g');
+    g.dataset.actor = id;
+    g.setAttribute('class', `actor ${cls}`);
+    g.innerHTML = markup;
+    g.style.display = 'none';
+    layer.appendChild(g);
+    actors.set(id, { id, g, cls, layer: z, size, hold, draw, p: { x: 0, y: 0, z: 0, s: 1, o: 0 }, seg: null, fx: null, order: 0 });
+  }
+
+  function set(targets, { animate = true } = {}) {
+    lastTargets = targets;
+    const now = performance.now();
+    const instant = !animate || reducedMotion();
+    for (const a of actors.values()) {
+      let t = targets[a.id];
+      const wasVisible = a.p.o > 0 || (a.seg && a.seg.to.o > 0);
+      if (!t) {
+        if (!wasVisible) continue;
+        t = MOTION.leave;
+      }
+      // A property the target does not name keeps where it was HEADING (not the
+      // value it happens to have mid-tween), and opacity and scale go back to 1:
+      // a step re-shown during a pop-in must not freeze a label at 30% size.
+      const to = { ...a.p, ...(a.seg ? a.seg.to : null), o: 1, s: 1 };
+      for (const k in t) if (!RESERVED.has(k)) to[k] = t[k];
+      let from = { ...a.p };
+      if (!wasVisible && to.o > 0) {
+        from = { ...to, o: 0, ...(t.from || {}) };
+        if (t.enter) for (const k in t.enter) from[k] = (to[k] ?? 0) + t.enter[k];
+        a.p = { ...from };
+      }
+      for (const k in to) if (!(k in from)) from[k] = to[k];
+      a.seg = {
+        from, to,
+        t0: now + (instant ? 0 : t.delay || 0),
+        dur: instant ? 0 : t.dur ?? MOTION.move.dur,
+        ease: EASE[t.ease || 'inOut'],
+        land: instant ? 0 : t.land || 0,
+        arc: instant ? 0 : t.arc || 0,
+        dress: { cls: t.cls, text: t.text },
+        started: false,
+      };
+      if (to.o > 0) a.g.style.display = '';
+    }
+    sortDepth(targets);
+    frame(targets, instant);
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  function dress(a, { cls, text }) {
+    if (cls !== undefined) a.g.setAttribute('class', `actor ${a.cls} ${cls}`);
+    if (text !== undefined) {
+      const el = a.g.querySelector('[data-text]');
+      if (el) el.textContent = text;
+    }
+  }
+
+  function tick(now) {
+    let live = false;
+    if (camTween) { // camera first: draw hooks size themselves from this frame's zoom
+      const k = clamp((now - camTween.t0) / camTween.dur, 0, 1);
+      const e = EASE.inOut(k);
+      for (const key of ['x', 'y', 'w', 'h', 'r']) cam[key] = camTween.from[key] + (camTween.to[key] - camTween.from[key]) * e;
+      svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`);
+      if (k >= 1) camTween = null; else live = true;
+    }
+    for (const a of actors.values()) {
+      const s = a.seg;
+      if (s) {
+        if (now < s.t0) { live = true; }
+        else {
+          if (!s.started) { s.started = true; dress(a, s.dress); }
+          const k = s.dur ? clamp((now - s.t0) / s.dur, 0, 1) : 1;
+          const e = s.ease(k);
+          for (const key in s.to) a.p[key] = s.from[key] + (s.to[key] - s.from[key]) * e;
+          if (s.arc) a.p.z += s.arc * Math.sin(Math.PI * clamp(e, 0, 1));
+          // Fade in early so the object is solid while it is still moving.
+          if (s.to.o > s.from.o) a.p.o = s.from.o + (s.to.o - s.from.o) * Math.min(1, k / 0.4);
+          if (k >= 1) {
+            if (s.land) a.fx = { t0: now, amp: s.land };
+            a.seg = null;
+            if (a.p.o <= 0) a.g.style.display = 'none';
+          } else live = true;
+        }
+      }
+      let sx = a.p.s;
+      let sy = a.p.s;
+      if (a.fx) {
+        const k = (now - a.fx.t0) / 460;
+        if (k >= 1) a.fx = null;
+        else {
+          const wob = Math.exp(-4.5 * k) * Math.sin(3.5 * Math.PI * k) * 1.5 * (1 - k);
+          sy *= 1 - a.fx.amp * wob;
+          sx *= 1 + a.fx.amp * 0.5 * wob;
+          live = true;
+        }
+      }
+      paint(a, sx, sy);
+    }
+    for (const a of actors.values()) if (a.draw && a.p.o > 0) a.draw(a, api);
+    raf = live ? requestAnimationFrame(tick) : 0; // sleep when nothing moves
+  }
+
+  function paint(a, sx, sy) {
+    if (a.draw) { a.g.style.opacity = a.p.o; return; }
+    const [px, py] = project(a.p.x, a.p.y, a.p.z);
+    if (a.layer === 3) { sx *= labelScale; sy *= labelScale; }
+    a.g.setAttribute('transform', `translate(${px} ${py}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
+    a.g.style.opacity = a.p.o;
+    const shadow = a.g.querySelector('.shadow');
+    if (shadow) {
+      // The shadow stays on the ground while the object rises, and fades with
+      // height. Its base strength is the stylesheet's fill-opacity (--cast-strength).
+      shadow.setAttribute('transform', `translate(0 ${a.p.z})`);
+      shadow.style.opacity = 1 - Math.min(1, a.p.z / 170) * 0.7;
+    }
+  }
+
+  // Painter's algorithm: lower layers first, then back to front.
+  function sortDepth(targets) {
+    const list = [...actors.values()];
+    for (const a of list) {
+      const t = targets[a.id] || a.p;
+      const x = t.x ?? a.p.x, y = t.y ?? a.p.y, z = t.z ?? a.p.z;
+      a.order = a.layer * 1e6 + (x + y) * 100 + z;
+    }
+    list.sort((p, q) => p.order - q.order);
+    let changed = false;
+    list.forEach((a, i) => { if (layer.children[i] !== a.g) changed = true; });
+    if (changed) for (const a of list) layer.appendChild(a.g);
+  }
+
+  // Fit every visible actor, padded, to the host's aspect ratio.
+  // The view is HELD when the new content still fits and is not much smaller,
+  // so a label coming or going does not make the whole picture breathe. When a
+  // newcomer does not fit but the zoom would barely change, pan and keep the
+  // zoom. A resize always refits.
+  // Actors with `hold` (callouts) keep one size on screen, so the room they
+  // need in world units depends on the zoom. The picture comes first: when the
+  // labels do not fit at the picture's own zoom, their leaders shorten (reach,
+  // down to MIN_REACH); only then does the camera zoom out. A label hidden by
+  // the stylesheet (narrow screens) takes no room.
+  let framed = null;
+  function frame(targets, instant, refit = false) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const held = [];
+    for (const a of actors.values()) {
+      const t = targets[a.id];
+      if (!t || t.o === 0) continue;
+      if (a.hold) {
+        if (getComputedStyle(a.g).display !== 'none') held.push([project(t.x ?? 0, t.y ?? 0, t.z ?? 0), a.hold]);
+        continue;
+      }
+      if (a.draw || !a.size) continue;
+      const [px, py] = project(t.x ?? 0, t.y ?? 0, t.z ?? 0);
+      x0 = Math.min(x0, px - a.size[0]); x1 = Math.max(x1, px + a.size[0]);
+      y0 = Math.min(y0, py - a.size[1]); y1 = Math.max(y1, py + 24);
+    }
+    if (!isFinite(x0)) return;
+    x0 -= pad.x; x1 += pad.x; y0 -= pad.top; y1 += pad.bottom;
+    const hw = host.clientWidth || 800, hh = host.clientHeight || 500;
+    // Everything to keep on stage at zoom k (screen px per world unit) and leader reach r.
+    const box = (k, r) => {
+      const b = { x0, x1, y0, y1 };
+      for (const [[px, py], hold] of held) {
+        const [l, rt, u, d] = hold(r);
+        b.x0 = Math.min(b.x0, px + l / k); b.x1 = Math.max(b.x1, px + rt / k);
+        b.y0 = Math.min(b.y0, py + u / k); b.y1 = Math.max(b.y1, py + d / k);
+      }
+      return b;
+    };
+    const fits = (k, r) => { const b = box(k, r); return (b.x1 - b.x0) * k <= hw + 0.01 && (b.y1 - b.y0) * k <= hh + 0.01; };
+    const most = (lo, hi, ok) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; } return lo; };
+    let k = Math.min(maxZoom, hw / (x1 - x0), hh / (y1 - y0)), r = 1;
+    if (held.length && !fits(k, 1)) {
+      const k0 = k;
+      if (fits(k0, MIN_REACH)) r = most(MIN_REACH, 1, (v) => fits(k0, v));
+      else { r = MIN_REACH; k = fits(k0 / 3, r) ? most(k0 / 3, k0, (v) => fits(v, r)) : k0 / 3; } // never below a third of the picture's own size
+    }
+    let w = hw / k, h = hh / k;
+    if (!refit && framed && w <= framed.w && w >= framed.w * 0.88) {
+      const e = 0.5; // tolerance: the same content must not count as "outside" by a rounding hair
+      const kf = hw / framed.w, b = box(kf, framed.r);
+      if (b.x0 >= framed.x - e && b.x1 <= framed.x + framed.w + e && b.y0 >= framed.y - e && b.y1 <= framed.y + framed.h + e) return;
+      if (fits(kf, framed.r)) { w = framed.w; h = framed.h; k = kf; r = framed.r; }
+    }
+    const b = box(k, r);
+    const to = { x: (b.x0 + b.x1) / 2 - w / 2, y: (b.y0 + b.y1) / 2 - h / 2, w, h, r };
+    framed = to;
+    if (instant) { cam = to; camTween = null; svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`); }
+    else camTween = { from: { ...cam }, to, t0: performance.now(), dur: MOTION.camera };
+  }
+
+  const ro = new ResizeObserver(() => {
+    // On a narrow stage the picture is drawn small; enlarge labels so they stay readable.
+    labelScale = clamp(660 / (host.clientWidth || 660), 1, 1.8);
+    frame(lastTargets, true, true);
+    if (!raf) raf = requestAnimationFrame(tick);
+  });
+  ro.observe(host);
+
+  const api = {
+    add, set,
+    get: (id) => actors.get(id),
+    has: (id) => actors.has(id),
+    zoom: () => (host.clientWidth || 800) / cam.w, // screen px per world unit, now
+    reach: () => cam.r,                            // 1, or less while leaders are shortened to fit
+    svg,
+    destroy() { cancelAnimationFrame(raf); raf = 0; ro.disconnect(); host.innerHTML = ''; actors.clear(); },
+  };
+  return api;
+}
+
+/** Turn a list of ids into staggered targets. */
+function stagger(ids, make, step = MOTION.stagger, start = 0) {
+  const out = {};
+  ids.forEach((id, i) => { out[id] = { ...make(id, i), delay: start + i * step }; });
+  return out;
+}
+return { EASE, MOTION, createStage, stagger };
+})();
+__m["js/engine/draw.js"] = (() => {
+// Flat drawing parts: for a real thing drawn realistically (a body, an organ,
+// a machine, a building) instead of blocks on an isometric floor. The view is
+// whichever flat one shows the lesson best: from the front, from the side, or
+// cut open.
+//
+// The isometric parts in parts.js draw solids around a floor point. These draw
+// a FLAT VIEW: markup is written in plain screen coordinates (x right, y down)
+// and every actor sits at the origin, so the camera can move from the whole
+// drawing into one region and everything stays where it is. The drawing is in
+// world units, so a pipe looks like a tube at any zoom; flow marks and labels
+// keep one readable size on screen.
+//
+//   createPlate()  a stage for such a drawing: no floor grid, clear corners, a phone label
+//   through()      a smooth curve through measured points; mirror() for the other side
+//   form()         the subject's outline, painted: soft rim, light, grooves, shade
+//   shape()        an inner region (an organ, a tank, a room) with accent states
+//   pipe()         a shaded tube along any path; when flowing it shows small
+//                  arrowheads and thin moving streaks; `fade` runs its colour from one tone to another
+//   callout()      a label beside the drawing with a leader to its part; the camera makes room for it
+//   view()         an invisible box the camera frames (one per camera stop)
+//   flat()         the stage position of a screen point (for callouts and views)
+//   local()        place markup drawn at another scale (an enlarged detail)
+//
+// Colour only through tokens (css/tokens.css, "Flat drawing"); no hex values
+// in markup. See references/stage-2d.md §6 "Flat drawing of a real thing".
+
+const { CX, SY, project } = __m["js/engine/iso.js"];
+const { createStage } = __m["js/engine/stage.js"];
+
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const f = (n) => +n.toFixed(1);
+let uid = 0;
+
+/**
+ * A stage for a flat drawing. Same options and API as createStage, plus
+ *   vignette  false leaves the corners untinted: for a solid, light subject
+ *             that fills the stage when the camera is close
+ *   stage.say(text)  on a narrow screen the side labels are hidden (they would
+ *             run off the stage) and this text is shown in a chip above the picture
+ * The colour key (lesson.legend) and the chip are rows of the panel, not
+ * overlays, so the picture is never underneath them.
+ */
+function createPlate(host, { vignette = true, ...opts } = {}) {
+  const panel = host.closest('.stage') || host.parentElement;
+  const classes = ['is-plate', ...(vignette ? [] : ['is-plate--clear'])];
+  panel.classList.add(...classes);
+  const chip = document.createElement('div');
+  chip.className = 'stage__say';
+  chip.setAttribute('aria-hidden', 'true');
+  panel.prepend(chip);
+  const stage = createStage(host, opts);
+  const destroy = stage.destroy;
+  stage.say = (text = '') => { chip.textContent = text; };
+  stage.destroy = () => { chip.remove(); panel.classList.remove(...classes); destroy(); };
+  return stage;
+}
+
+/** The stage position whose projection is the screen point (sx, sy). */
+const flat = (sx, sy) => ({ x: (sx / CX + sy / SY) / 2, y: (sy / SY - sx / CX) / 2, z: 0 });
+
+/** Wrap markup drawn in its own frame (a detail drawn larger than life) into world coordinates. */
+const local = (markup, { at = [0, 0], scale = 1 } = {}) => `<g transform="translate(${at[0]} ${at[1]}) scale(${scale})">${markup}</g>`;
+
+/** An invisible camera stop: the stage frames this box (half width, height above its point). */
+const view = (halfWidth, heightAbove) => ({ layer: 0, size: [halfWidth, heightAbove], cls: 'view', markup: '' });
+
+/**
+ * A smooth cubic path through points, without overshoot when the spacing is
+ * uneven. Write the subject's measured landmarks as points and let this draw
+ * the outline. `[x, y, 1]` marks a sharp corner. `move: false` leaves out the
+ * leading M, to continue a path.
+ */
+function through(pts, { closed = false, move = true } = {}) {
+  const n = pts.length;
+  const P = (i) => (closed ? pts[((i % n) + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+  const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+  const tangent = (i, chord) => {
+    if (P(i)[2]) return chord;
+    const a = P(i - 1), b = P(i + 1);
+    return unit(b[0] - a[0], b[1] - a[1]);
+  };
+  let d = move ? `M${f(pts[0][0])} ${f(pts[0][1])}` : '';
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p = P(i), q = P(i + 1);
+    const chord = unit(q[0] - p[0], q[1] - p[1]);
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]) / 3;
+    const t1 = tangent(i, chord), t2 = tangent(i + 1, chord);
+    d += `C${f(p[0] + t1[0] * len)} ${f(p[1] + t1[1] * len)} ${f(q[0] - t2[0] * len)} ${f(q[1] - t2[1] * len)} ${f(q[0])} ${f(q[1])}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+
+/** The same points on the other side of the centre line x = 0. */
+const mirror = (pts) => pts.map(([x, y, c]) => [-x, y, c]);
+
+/**
+ * The subject's outline `d`, painted so it has volume instead of looking like
+ * a paper cut-out: soft bands of shade just inside the edge, then
+ *   light    closed paths over the parts that bulge towards the viewer
+ *   groove   open paths along the lines between bulges
+ *   shadow   closed paths where shade pools
+ * all blurred and clipped to the outline. `detail` is crisp surface lines.
+ * The band widths and blurs suit a drawing about 700 world units tall; pass
+ * `scale` = its height / 700 for another size. The camera ignores it (size: null).
+ * `cls` is a class of your own: a second material (a black motor beside a
+ * cream cabinet) sets the --form-* tokens for that class in the stylesheet.
+ */
+function form(d, { detail = '', light = '', groove = '', shadow = '', scale = 1, cls = '', layer = 0 } = {}) {
+  const id = `form${++uid}`;
+  const rim = [56, 38, 24, 13, 6].map((w) => `<path class="form__rim" d="${d}" style="stroke-width:${f(w * scale)}px"/>`).join('');
+  const blur = (name, sd) => `<filter id="${id}${name}" x="-10%" y="-5%" width="120%" height="110%"><feGaussianBlur stdDeviation="${(sd * scale).toFixed(2)}"/></filter>`;
+  return {
+    layer, size: null, cls: `form ${cls}`,
+    markup: `<defs><clipPath id="${id}"><path d="${d}"/></clipPath>${blur('a', 3.4)}${blur('b', 1.9)}</defs>
+      <path class="form__fill" d="${d}"/>
+      <g clip-path="url(#${id})">${rim}
+        ${light ? `<g filter="url(#${id}a)"><path class="form__light" d="${light}"/></g>` : ''}
+        ${groove || shadow ? `<g filter="url(#${id}b)"><path class="form__groove" d="${groove}" style="stroke-width:${f(3.6 * scale)}px"/><path class="form__shadow" d="${shadow}"/></g>` : ''}
+      </g>
+      ${detail ? `<path class="form__detail" d="${detail}"/>` : ''}<path class="form__edge" d="${d}"/>`,
+  };
+}
+
+/**
+ * An inner region: fill, optional detail lines, outline, and an accent ring
+ * and halo for the states. Give it a class of your own in `cls` and set
+ * --shape-fill / --shape-line for that class in the stylesheet. `wrap` places
+ * markup drawn in a local frame; `extra` is more markup inside the outline.
+ * States: is-active (accent ring), is-found (ring + soft accent halo).
+ */
+function shape({ d, cls = '', detail = '', layer = 1, wrap = (m) => m, extra = '' } = {}) {
+  return {
+    layer, size: null, cls: `shape ${cls}`,
+    markup: wrap(`
+      <path class="shape__halo" d="${d}"/>
+      <path class="shape__fill" d="${d}"/>
+      ${detail ? `<path class="shape__detail" d="${detail}"/>` : ''}
+      ${extra}
+      <path class="shape__edge" d="${d}"/>
+      <path class="shape__ring" d="${d}"/>`),
+  };
+}
+
+// Small arrowheads set along a path, pointing the way it is drawn (the way the flow goes).
+function arrowsAlong(d, w, unit) {
+  try {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    const len = p.getTotalLength();
+    if (!(len > 18 * unit)) return '';
+    const size = Math.min(9.5 * unit, Math.max(4.6 * unit, w * 1.5));
+    const n = Math.max(1, Math.round(len / (58 * unit)));
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      const at = (len * (i + 0.5)) / n;
+      const p0 = p.getPointAtLength(at - 0.5 * unit), p1 = p.getPointAtLength(at + 0.5 * unit);
+      const deg = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
+      out += `<path class="pipe__arrow" d="M-0.62 -0.5L0.56 0L-0.62 0.5L-0.3 0Z" transform="translate(${((p0.x + p1.x) / 2).toFixed(1)} ${((p0.y + p1.y) / 2).toFixed(1)}) rotate(${deg.toFixed(1)}) scale(${size.toFixed(2)})"/>`;
+    }
+    return out;
+  } catch { return ''; }
+}
+
+/**
+ * Something that carries a flow along path `d`: a vessel, a pipe, a duct, a
+ * wire. Draw the path in the direction of the flow.
+ *   tone    names its colour: the tokens --pipe-<tone> and --pipe-<tone>-edge.
+ *           'warm' and 'cool' are defined; add your own pair for other names
+ *   w       tube width in the path's units
+ *   fade    [x1, y1, x2, y2]: the colour runs from `tone` to `to` between
+ *           these points (where the thing flowing changes: gas to liquid,
+ *           oxygen-rich to oxygen-poor)
+ *   thin    true draws a flat hairline with no shading or arrowheads (a
+ *           capillary, a wire): for tubes about 1.5 units wide or less
+ *   tube    false draws the flow marks only (for a path inside a drawn part)
+ *   arrows  false leaves the arrowheads out
+ *   marks   'tone' colours streaks and arrowheads like the tube's edge instead
+ *           of white: for a bare path over a LIGHT part, where white vanishes
+ *   unit    the path's units per world unit when `wrap` scales it (1 = world)
+ * States, as classes on the target: `is-flowing` shows the flow (small
+ * arrowheads along the tube, thin light streaks travelling inside it) and
+ * `is-active` puts an accent glow along the tube (this step is about it).
+ * Both can be set together. Flow marks keep a fine, readable size on screen
+ * at any zoom, so they never hide the drawing.
+ */
+function pipe(d, { tone = 'warm', to = 'cool', w = 3, fade = null, thin = false, tube = true, arrows = true, marks = 'light', layer = 1, unit = 1, wrap = (m) => m } = {}) {
+  const id = fade ? `pg${++uid}` : '';
+  const grad = fade ? `<defs>
+      <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fade[0]}" y1="${fade[1]}" x2="${fade[2]}" y2="${fade[3]}">
+        <stop offset="0" style="stop-color:var(--pipe-${tone})"/><stop offset="1" style="stop-color:var(--pipe-${to})"/></linearGradient></defs>` : '';
+  const ink = fade ? `;stroke:url(#${id})` : '';
+  const tubes = !tube ? '' : thin
+    ? `<path class="pipe__cap" d="${d}" style="stroke-width:${w}px${ink}"/>`
+    : `<path class="pipe__edge" d="${d}" style="stroke-width:${w}px${ink}"/>
+       ${fade ? `<path class="pipe__dim" d="${d}" style="stroke-width:${w}px"/>` : ''}
+       <path class="pipe__body" d="${d}" style="stroke-width:${w * 0.68}px${ink}"/>
+       <path class="pipe__shine" d="${d}" style="stroke-width:${Math.max(0.3, w * 0.2)}px"/>`;
+  let lastK = 0;
+  return {
+    layer, size: null,
+    cls: `pipe pipe--${tone}${thin ? ' pipe--cap' : ''}${marks === 'tone' ? ' pipe--toned' : ''}`,
+    markup: wrap(`<g style="--p-body:var(--pipe-${tone});--p-edge:var(--pipe-${tone}-edge,var(--pipe-${tone}))">${grad}<path class="pipe__glow" d="${d}"/>${tubes}<path class="pipe__streak" d="${d}"/>${arrows && !thin ? arrowsAlong(d, w, unit) : ''}</g>`),
+    draw(actor) {
+      const streak = actor.g.querySelector('.pipe__streak');
+      const k = streak?.getScreenCTM?.()?.a || 1; // screen px per unit of this path
+      if (Math.abs(k - lastK) / k < 0.01) return;
+      lastK = k;
+      const width = Math.min(3, Math.max(1.1, w * k * 0.36));
+      actor.g.style.setProperty('--streak-w', `${(width / k).toFixed(3)}px`);
+      actor.g.style.setProperty('--streak-len', `${(7 / k).toFixed(3)}px`);
+      actor.g.style.setProperty('--streak-gap', `${(22 / k).toFixed(3)}px`);
+      actor.g.style.setProperty('--glow-w', `${(w + 14 / k).toFixed(3)}px`); // the tube plus 7 px each side
+    },
+  };
+}
+
+let ctx;
+function textWidth(text, font) {
+  ctx ??= document.createElement('canvas').getContext('2d');
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'sans-serif';
+  ctx.font = `${font} ${family}`;
+  return ctx.measureText(text).width;
+}
+
+/**
+ * A label beside the drawing: a dot on the part, a leader running sideways
+ * (with an elbow to `dy`), and a pill starting `reach` from the dot. Place it
+ * with flat(x, y) of the point it names.
+ * It keeps ONE SIZE ON SCREEN at every zoom: `reach` and `dy` are screen px,
+ * and one callout serves every camera stop. The camera makes room for it. The
+ * picture comes first: on a stage too narrow for the labels at full reach the
+ * leaders shorten (to 30% at most), and only then does the view zoom out.
+ *   tone   '' dark, 'accent' (this step's subject), 'quiet' (context)
+ */
+function callout(text, { side = 'right', reach = 120, dy = 0, tone = '' } = {}) {
+  const s = side === 'left' ? -1 : 1;
+  const w = Math.max(48, textWidth(text, '600 14.5px') + 24), h = 30, gap = 8;
+  const lead = (r) => `M0 0L${f(s * Math.min(18, reach * r * 0.3))} ${dy}L${f(s * reach * r)} ${dy}`;
+  const tag = (r) => `translate(${f(s * reach * r)} ${dy})`;
+  let lastR = 1;
+  return {
+    layer: 3, size: null,
+    // Room on screen around the point, for a leader `r` of its full reach.
+    hold(r = 1) {
+      const near = s * reach * r, far = near + s * w;
+      return [Math.min(0, near, far) - gap, Math.max(0, near, far) + gap, Math.min(0, dy - h / 2) - gap, Math.max(0, dy + h / 2) + gap];
+    },
+    cls: `callout ${tone ? 'callout--' + tone : ''}`,
+    markup: `
+      <path class="callout__lead" d="${lead(1)}"/>
+      <circle class="callout__dot" r="3.4"/>
+      <g class="callout__tag" transform="${tag(1)}">
+        <rect class="callout__pill" x="${s > 0 ? 0 : -w}" y="${-h / 2}" width="${w}" height="${h}" rx="10"/>
+        <text class="t-callout" x="${(s * w) / 2}" y="0">${esc(text)}</text>
+      </g>`,
+    // Drawn in screen px: undo the camera's zoom every frame it changes.
+    draw(actor, stage) {
+      const { x, y, z, s: pop } = actor.p;
+      const [sx, sy] = project(x, y, z);
+      actor.g.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${(pop / stage.zoom()).toFixed(5)})`);
+      const r = stage.reach();
+      if (Math.abs(r - lastR) < 0.004) return;
+      lastR = r;
+      actor.g.querySelector('.callout__lead').setAttribute('d', lead(r));
+      actor.g.querySelector('.callout__tag').setAttribute('transform', tag(r));
+    },
+  };
+}
+return { createPlate, flat, local, view, through, mirror, form, shape, pipe, callout };
+})();
+__m["js/cards.js"] = (() => {
+// Right-rail cards. Each factory returns { el, update(stepIndex, direction) }.
+// A lesson picks its cards in order; StepCard is always first.
+
+const h = (html) => {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+};
+
+/** Step text + Back / "Next: <label>" navigation. */
+function StepCard(lesson, ctx) {
+  const pages = lesson.steps.map((s) => `
+    <div class="step-card__page" aria-hidden="true">
+      <h2>${s.title || s.label}</h2>
+      ${s.body.map((p) => `<p>${p}</p>`).join('')}
+      ${s.note ? `<div class="note"><div><b>${s.note.title}</b>${s.note.text}</div></div>` : ''}
+    </div>`).join('');
+  const el = h(`
+    <section class="card step-card" aria-label="Step">
+      <div class="step-card__top"><span class="eyebrow" data-count></span><span class="chip" data-kind></span></div>
+      <div class="step-card__pages" aria-live="polite">${pages}</div>
+      <div class="step-card__nav">
+        <button class="btn" data-back>← Back</button>
+        <button class="btn btn--primary" data-next><span data-next-label></span><span>→</span></button>
+      </div>
+    </section>`);
+  el.querySelector('[data-back]').onclick = ctx.back;
+  el.querySelector('[data-next]').onclick = ctx.next;
+  const pageEls = [...el.querySelectorAll('.step-card__page')];
+  return {
+    el,
+    update(i, dir = 1) {
+      const s = lesson.steps[i];
+      el.style.setProperty('--slide', `${dir * 24}px`);
+      pageEls.forEach((p, k) => { p.classList.toggle('is-current', k === i); p.setAttribute('aria-hidden', k !== i); });
+      el.querySelector('[data-count]').textContent = `Step ${i + 1} / ${lesson.steps.length}`;
+      el.querySelector('[data-kind]').textContent = s.kind;
+      el.querySelector('[data-back]').disabled = i === 0;
+      const next = lesson.steps[i + 1];
+      // The button says what the next click buys.
+      el.querySelector('[data-next-label]').textContent = next ? `Next: ${next.label}` : ctx.nextLessonLabel();
+    },
+  };
+}
+
+const KEYWORDS = /\b(if|else|while|for each|for|repeat|until|return|function)\b/g;
+
+/** Pseudocode with per-step line focus. `src` is a plain indented string. */
+function CodeCard(title = 'Pseudocode') {
+  return (lesson) => {
+    const lines = lesson.code.replace(/^\n|\s+$/g, '').split('\n').map((raw, i) => {
+      const indent = raw.match(/^ */)[0].length;
+      const text = raw.trim().replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+        .replace(/(\/\/.*)$/, '<span class="tok-com">$1</span>')
+        .replace(KEYWORDS, '<span class="tok-kw">$1</span>');
+      return `<span class="code__line" data-n="${i + 1}" style="--indent:${indent}">${text || ' '}</span>`;
+    }).join('');
+    const el = h(`<section class="card code-card" aria-label="${title}"><h3>${title}</h3><pre class="code">${lines}</pre></section>`);
+    const pre = el.querySelector('.code');
+    return {
+      el,
+      update(i) {
+        // `lines` missing: no focus, all lines lit. `lines: []`: the code does not
+        // apply to this step, so every line is dimmed.
+        const focus = lesson.steps[i].lines || [];
+        pre.classList.toggle('has-focus', Array.isArray(lesson.steps[i].lines));
+        [...pre.children].forEach((l, k) => l.classList.toggle('is-focus', focus.includes(k + 1)));
+        const first = pre.querySelector('.is-focus');
+        if (first) pre.scrollTop = Math.max(0, first.offsetTop - pre.clientHeight / 3); // scroll the block, never the page
+      },
+    };
+  };
+}
+
+/** A small table that turns the picture into numbers. */
+function FactsCard(title = 'By the numbers') {
+  return (lesson) => {
+    const el = h(`<section class="card facts" aria-label="${title}"><h3>${title}</h3><dl></dl><p></p></section>`);
+    let last = {};
+    return {
+      el,
+      update(i) {
+        const facts = lesson.steps[i].facts;
+        el.hidden = !facts;
+        if (!facts) return;
+        el.querySelector('dl').innerHTML = facts.rows.map((r) => `
+          <div class="facts__row ${r.active ? 'is-active' : ''}">
+            <dt>${r.label} ${r.detail ? `<small>${r.detail}</small>` : ''}</dt>
+            <dd class="${last[r.label] !== undefined && last[r.label] !== r.value ? 'is-changed' : ''} ${typeof r.value === 'string' && /[A-Za-z]{3,}/.test(r.value) ? 'is-text' : ''}">${r.value}</dd>
+          </div>`).join('');
+        last = Object.fromEntries(facts.rows.map((r) => [r.label, r.value]));
+        el.querySelector('p').textContent = facts.note || '';
+      },
+    };
+  };
+}
+return { StepCard, CodeCard, FactsCard };
+})();
+__m["js/lessons/fridge-art.js"] = (() => {
+// The drawing: a top-freezer, frost-free household refrigerator cut through the
+// middle and seen from the side. Door on the left, back on the right.
+//
+// MEASURED, NOT EYEBALLED. 1 unit = 2.5 mm, floor at y = 0, y runs up as negative.
+// Model: 1700 mm tall, 600 mm deep cabinet + 60 mm door (typical 60 cm class
+// top-mount: makers list 150-178 cm high, 60-66 cm wide, 60-67 cm deep).
+//
+//   cabinet shell        x -120..120 (600 mm), y -692..-12 (1700 mm with 30 mm feet)
+//   foam walls           top 65 mm, freezer back 65 mm, fresh back 50 mm, floor 55 mm
+//   divider (mullion)    60 mm, y -500..-476
+//   freezer cavity       535 x 415 mm; evaporator chamber 75 mm deep behind a panel
+//   fresh-food cavity    550 x 1105 mm, stepped over the machine room
+//   machine room         250 x 240 mm, bottom rear, open to the back
+//   compressor can       160 mm wide, 145 mm tall (a squat pot with a domed lid)
+//   back coils           start 25 mm off the back panel, 920 mm tall
+//   filter drier         25 x 85 mm; capillary tube drawn 3 mm wide (real bore 0.7 mm)
+//
+// ONE DECLARED LICENCE: the two coils are drawn turned side-on (their loops
+// really run across the width of the cabinet, so a true side view would show
+// only a column of tube ends). The legend says so on screen.
+
+const { roundPath } = __m["js/engine/iso.js"];
+const { through } = __m["js/engine/draw.js"];
+
+const n1 = (n) => +n.toFixed(1);
+const line = (pts, r = 5) => roundPath(pts, r, false);
+const loop = (pts, r = 4) => roundPath(pts, r, true);
+const box = (x0, y0, x1, y1, r = 4) => loop([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], r);
+
+// ---------- Shell ----------
+const CAB = { front: -120, back: 120, top: -692, bottom: -12 };
+const ROOM = { x0: 20, x1: 120, y0: -108, y1: -12 }; // machine room
+const CABINET = loop([[-120, -692], [120, -692], [120, -108], [20, -108], [20, -12], [-120, -12]], 4);
+const DOOR_FREEZER = box(-146, -690, -122, -498, 5);
+const DOOR_FRESH = box(-146, -494, -122, -14, 5);
+// Cavities reach the door's inner face; the walls end at the door seal.
+const FREEZER = loop([[-122, -666], [94, -666], [94, -500], [-122, -500]], 5);
+const FRESH = loop([[-122, -476], [100, -476], [100, -130], [-2, -130], [-2, -34], [-122, -34]], 5);
+// Openings through the divider: cold air down at the back, return air up at the front.
+const SLOT_DOWN = box(40, -503, 52, -473, 1);
+const SLOT_UP = box(-84, -503, -72, -473, 1);
+
+// ---------- Machine parts ----------
+// Hermetic compressor: welded steel can, lower pot + domed lid, seam flange between.
+const CAN = 'M46 -18H98Q104 -18 104 -24V-44H106.5V-48.5H104C104 -66 92 -76 72 -76C52 -76 40 -66 40 -48.5H37.5V-44H40V-24Q40 -18 46 -18Z';
+const CAN_LIGHT = 'M47 -54C49 -65 57 -71 67 -72C59 -67 54 -61 53 -52Z M44 -40H50V-24H44Z';
+const CAN_SHADE = 'M104 -48C104 -64 96 -72 84 -75C92 -67 96 -58 96 -44V-20H104Z';
+const CAN_DETAIL = 'M40 -46.2H104';
+const DRIER = 'M163 -150H169Q171 -146 171 -142V-124Q171 -120 169 -116H163Q161 -120 161 -124V-142Q161 -146 163 -150Z';
+const FAN = 'M66 -652H74Q77 -652 77 -649V-643Q77 -640 74 -640H66Z M60 -660Q63.4 -660 63.4 -646Q63.4 -632 60 -632Q57.2 -632 57.2 -646Q57.2 -660 60 -660Z';
+const THERMO = box(-44, -476, 6, -458, 3);
+const EVAP_ZONE = box(64, -663, 94, -503, 3);
+const COND_ZONE = box(126, -578, 186, -186, 9);
+
+// ---------- The loop, each stretch drawn the way the refrigerant flows ----------
+// n straight runs between x = a and x = b joined by U-bends, starting at y0.
+function serpentine(a, b, y0, n, pitch, fromB = true) {
+  const r = Math.abs(pitch) / 2;
+  let dir = fromB ? -1 : 1, y = y0, d = `M${fromB ? b : a} ${y}`, x = 0;
+  for (let i = 0; i < n; i++) {
+    x = dir < 0 ? a : b;
+    d += `L${x} ${y}`;
+    if (i < n - 1) { d += `A${r} ${r} 0 0 ${(dir > 0) === (pitch > 0) ? 1 : 0} ${x} ${n1(y + pitch)}`; y += pitch; }
+    dir = -dir;
+  }
+  return { d, end: [x, y] };
+}
+
+const COND = serpentine(138, 160, -566, 24, 16);          // 24 runs down the back: ends at (160, -198)
+const EVAP = serpentine(72, 86, -512, 12, -10);           // 12 runs up behind the freezer panel: ends at (86, -622)
+
+const PIPES = {
+  // 1. hot gas: out of the compressor, up the outside of the back to the top of the coils
+  discharge: line([[104, -36], [180, -36], [180, -566], [160, -566]], 6),
+  // 2. condenser: gas gives up heat and turns to liquid on the way down
+  condenser: COND.d,
+  // 3. liquid line into the filter drier
+  liquid: `M${COND.end[0]} ${COND.end[1]}Q166 -198 166 -190V-150`,
+  // 4. capillary tube: spare length coiled beside the drier, then up inside the back wall foam
+  capillary: 'M166 -116V-106a6 6 0 1 1 -12 0a6 6 0 1 1 12 0a8.5 8.5 0 1 1 -17 0a8.5 8.5 0 1 1 17 0'
+    + line([[166, -106], [166, -96], [112, -96], [112, -512], [92, -512]], 5).replace(/^M[^L]+/, ''),
+  // 5. evaporator: liquid boils on the way up
+  evaporator: `M92 -512${EVAP.d.replace(/^M/, 'L')}V-628`,
+  // 6. suction line: cold gas from the accumulator down inside the back wall to the compressor
+  suction: line([[86, -646], [86, -656], [106, -656], [106, -90], [58, -90], [58, -73]], 5),
+};
+const LOOP_ORDER = ['discharge', 'condenser', 'liquid', 'capillary', 'evaporator', 'suction'];
+
+// Cold air: thrown forward by the fan, round the freezer and back through the coil;
+// a share drops through the divider, falls down the back of the fresh-food space
+// and returns up the front.
+const AIR = {
+  freezer: line([[55, -646], [-84, -646], [-84, -508], [79, -508], [79, -634]], 12),
+  fresh: line([[46, -508], [46, -456], [92, -456], [92, -143], [-78, -143], [-78, -508]], 12),
+};
+// Control wire from the thermostat to the compressor's relay, inside the foam.
+const WIRE = line([[6, -467], [116, -467], [116, -101], [33, -101], [33, -40]], 4);
+
+// ---------- Fittings: what makes it a fridge and not a box ----------
+const SHELVES = [-390, -300, -210];
+const BINS = [[-410, 14], [-310, 14], [-205, 16], [-62, 30]]; // door bins: floor y, lip height
+
+function fittings() {
+  const glass = SHELVES.map((y) => `<rect class="fr-glass" x="-70" y="${y}" width="154" height="2.6" rx="1"/><rect class="fr-trim" x="-71.5" y="${y - 0.8}" width="3" height="4.2" rx="1"/>`).join('');
+  const bins = BINS.map(([y, lip]) => `<path class="fr-plastic" d="M-122 ${y}H-88Q-86 ${y} -86 ${y - 2}V${y - lip}"/>`).join('');
+  const wire = Array.from({ length: 12 }, (_, i) => `<circle class="fr-rod" cx="${-72 + i * 11.5}" cy="-580" r="1"/>`).join('');
+  // Evaporator fins: thin aluminium plates the tube passes through.
+  let fins = '';
+  for (let x = 67; x <= 91; x += 3) fins += `M${x} -627V-507`;
+  // Wire-on-tube condenser: the vertical wires that make the black grille on the back of a fridge.
+  let wires = '';
+  for (const x of [142, 149, 156]) wires += `M${x} -574V-190`;
+  return `
+    <path class="fr-hole" d="${SLOT_DOWN}"/><path class="fr-hole" d="${SLOT_UP}"/>
+    <path class="fr-gasket" d="M-122.6 -690h3.2v24h-3.2z M-122.6 -503h3.2v6h-3.2z M-122.6 -493h3.2v17h-3.2z M-122.6 -34h3.2v20h-3.2z"/>
+    <path class="fr-handle" d="${box(-161, -562, -155, -508, 3)} M-155 -556h9v4h-9z M-155 -518h9v4h-9z"/>
+    <path class="fr-handle" d="${box(-161, -484, -155, -396, 3)} M-155 -478h9v4h-9z M-155 -406h9v4h-9z"/>
+    <path class="fr-foot" d="M-106 -12h10v5h3v7h-16v-7h3z"/><circle class="fr-foot" cx="96" cy="-6.5" r="6.5"/><circle class="fr-hub" cx="96" cy="-6.5" r="1.6"/>
+    <path class="fr-plate" d="M20 -15H122V-11H20Z"/><path class="fr-rubber" d="M52 -18h8v3h-8z M88 -18h8v3h-8z"/>
+    <path class="fr-relay" d="${box(27, -40, 39.5, -22, 1.5)}"/>
+    <path class="fr-bracket" d="M120 -562h20v2.4h-20z M120 -204h20v2.4h-20z"/>
+    <path class="fr-wires" d="${wires}"/>
+    ${glass}${bins}
+    <path class="fr-plastic" d="M-122 -530H-96Q-94 -530 -94 -532V-542"/>
+    <path class="fr-rodline" d="M-76 -580H56"/>${wire}
+    <path class="fr-drawer" d="${box(-74, -116, -8, -38, 4)}"/><rect class="fr-glass" x="-76" y="-121.5" width="74" height="2.6" rx="1"/>
+    <path class="fr-panel" d="M61.6 -630h2.8v120h-2.8z M61.6 -666h2.8v4h-2.8z"/>
+    <path class="fr-fins" d="${fins}"/>
+    <path class="fr-tank" d="${box(82, -646, 90, -628, 3.5)}"/>
+    <path class="fr-lamp" d="M-58 -476h10v5q-5 4 -10 0z"/>`;
+}
+
+// ---------- Food: side views, real shapes, quiet colours ----------
+function bottle(x, base, w, h, cls) {
+  const cx = x + w / 2, nw = w * 0.36, sh = base - h * 0.62, top = base - h;
+  return `<path class="fd ${cls}" d="M${x + 2} ${base}H${x + w - 2}Q${x + w} ${base} ${x + w} ${base - 2}V${n1(sh)}C${x + w} ${n1(sh - h * 0.14)} ${n1(cx + nw / 2)} ${n1(sh - h * 0.1)} ${n1(cx + nw / 2)} ${n1(top + h * 0.12)}V${n1(top + 3)}H${n1(cx - nw / 2)}V${n1(top + h * 0.12)}C${n1(cx - nw / 2)} ${n1(sh - h * 0.1)} ${x} ${n1(sh - h * 0.14)} ${x} ${n1(sh)}V${base - 2}Q${x} ${base} ${x + 2} ${base}Z"/>
+    <rect class="fd fd-cap" x="${n1(cx - nw / 2 - 0.7)}" y="${n1(top)}" width="${n1(nw + 1.4)}" height="4" rx="1"/>
+    <rect class="fd-label" x="${x + 0.6}" y="${n1(base - h * 0.46)}" width="${w - 1.2}" height="${n1(h * 0.24)}"/>`;
+}
+const jar = (x, base, w, h, cls) => `<rect class="fd ${cls}" x="${x}" y="${base - h + 4}" width="${w}" height="${h - 4}" rx="3"/><rect class="fd fd-cap" x="${x - 0.8}" y="${base - h}" width="${w + 1.6}" height="5" rx="1.2"/><rect class="fd-label" x="${x + 0.6}" y="${n1(base - h * 0.6)}" width="${w - 1.2}" height="${n1(h * 0.32)}"/>`;
+const carton = (x, base, w, h, cls) => `<path class="fd ${cls}" d="M${x} ${base}V${base - h + 12}L${x + w / 2} ${base - h + 2}L${x + w} ${base - h + 12}V${base}Z"/><path class="fd ${cls}" d="M${x + w / 2 - 1.4} ${base - h + 2.4}V${base - h - 3}h2.8V${base - h + 2.4}"/><rect class="fd-label" x="${x + 0.6}" y="${n1(base - h * 0.55)}" width="${w - 1.2}" height="${n1(h * 0.26)}"/>`;
+const pack = (x, base, w, h, cls) => `<rect class="fd ${cls}" x="${x}" y="${base - h}" width="${w}" height="${h}" rx="1.6"/>`;
+const pot = (x, base, w, h) => `<path class="fd fd-steel" d="M${x} ${base - h + 6}H${x + w}V${base - 5}Q${x + w} ${base} ${x + w - 5} ${base}H${x + 5}Q${x} ${base} ${x} ${base - 5}Z"/>
+  <path class="fd fd-steel" d="M${x - 1.5} ${base - h + 6}Q${x + w / 2} ${base - h - 4} ${x + w + 1.5} ${base - h + 6}Z"/><rect class="fd fd-cap" x="${x + w / 2 - 3}" y="${base - h - 3.4}" width="6" height="3.4" rx="1.4"/>
+  <path class="fd fd-cap" d="M${x} ${base - h + 11}h-6v3h6z M${x + w} ${base - h + 11}h6v3h-6z"/>`;
+const apple = (cx, cy, r, cls = 'fd-red') => `<path class="fd ${cls}" d="M${cx} ${n1(cy - r * 0.82)}C${n1(cx + r * 0.9)} ${n1(cy - r * 1.25)} ${n1(cx + r * 1.25)} ${n1(cy + r * 0.2)} ${n1(cx + r * 0.55)} ${n1(cy + r * 0.92)}Q${cx} ${n1(cy + r * 1.1)} ${n1(cx - r * 0.55)} ${n1(cy + r * 0.92)}C${n1(cx - r * 1.25)} ${n1(cy + r * 0.2)} ${n1(cx - r * 0.9)} ${n1(cy - r * 1.25)} ${cx} ${n1(cy - r * 0.82)}Z"/><path class="fd-stem" d="M${cx} ${n1(cy - r * 0.8)}q1 -4 3.4 -5.6"/>`;
+function lettuce(cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, k = r * (i % 2 ? 0.86 : 1.06); pts.push([n1(cx + Math.cos(a) * k), n1(cy + Math.sin(a) * k * 0.86)]); }
+  return `<path class="fd fd-green" d="${through(pts, { closed: true })}"/><path class="fd-vein" d="M${cx - r * 0.5} ${cy + r * 0.3}Q${cx} ${cy - r * 0.2} ${cx + r * 0.5} ${cy - r * 0.4} M${cx - r * 0.2} ${cy + r * 0.6}Q${cx + r * 0.1} ${cy + r * 0.1} ${cx + r * 0.6} ${cy + r * 0.1}"/>`;
+}
+const eggs = (x, base, w) => `<path class="fd fd-card" d="M${x} ${base}V${base - 7}H${x + w}V${base}Z"/>${Array.from({ length: 4 }, (_, i) => `<path class="fd fd-egg" d="M${n1(x + 2 + i * (w - 4) / 4)} ${base - 7}q${n1((w - 4) / 8)} -11 ${n1((w - 4) / 4)} 0z"/>`).join('')}`;
+const cheese = (x, base, w, h) => `<path class="fd fd-yellow" d="M${x} ${base}H${x + w}V${base - h}Z"/><circle class="fd-hole" cx="${x + w * 0.7}" cy="${base - h * 0.3}" r="1.8"/><circle class="fd-hole" cx="${x + w * 0.86}" cy="${base - h * 0.62}" r="1.2"/>`;
+const tub = (x, base, w, h, cls) => `<path class="fd ${cls}" d="M${x + 3} ${base}H${x + w - 3}L${x + w} ${base - h + 4}H${x}Z"/><rect class="fd fd-cap" x="${x - 1}" y="${base - h}" width="${w + 2}" height="4.4" rx="1.4"/>`;
+const tray = (x, base, w) => `<path class="fd fd-ice" d="M${x} ${base - 8}H${x + w}L${x + w - 2} ${base}H${x + 2}Z"/><path class="fd-vein" d="${Array.from({ length: 5 }, (_, i) => `M${n1(x + (w / 6) * (i + 1))} ${base - 8}V${base - 1}`).join('')}"/>`;
+const bag = (x, base, w, h) => `<path class="fd fd-green" d="${through([[x + 2, base], [x + w - 2, base], [x + w, base - h * 0.5], [x + w - 3, base - h + 3], [x + w * 0.5, base - h], [x + 3, base - h + 3], [x, base - h * 0.5]], { closed: true })}"/><path class="fd-vein" d="M${x + 3} ${base - h + 5}H${x + w - 3}"/>`;
+
+function food() {
+  return [
+    // freezer: floor at -500, wire shelf at -580, door bin at -530
+    tub(-66, -500, 30, 26, 'fd-cream'), pack(-26, -500, 50, 10, 'fd-card'), pack(-22, -510, 44, 10, 'fd-blue'),
+    tray(-62, -581, 44), bag(-6, -581, 40, 28), pack(-118, -530, 20, 22, 'fd-card'),
+    // fresh food: glass shelves at -390, -300, -210
+    jar(-42, -390, 18, 32, 'fd-red'), jar(-16, -390, 16, 24, 'fd-yellow'), pot(22, -390, 44, 30),
+    carton(-56, -300, 24, 54, 'fd-milk'), cheese(-14, -300, 36, 20), eggs(34, -300, 42),
+    pot(-48, -210, 56, 40), jar(28, -210, 18, 34, 'fd-green'),
+    // crisper drawer
+    lettuce(-55, -56, 15), apple(-28, -50, 11), apple(-20, -70, 10, 'fd-green'), apple(-40, -82, 9.5),
+    // door bins
+    pack(-116, -410, 22, 9, 'fd-yellow'),
+    jar(-118, -310, 13, 26, 'fd-yellow'), jar(-102, -310, 13, 22, 'fd-red'),
+    bottle(-119, -205, 14, 58, 'fd-glass'), bottle(-103, -205, 14, 50, 'fd-amber'),
+    bottle(-120, -62, 16, 104, 'fd-milk'), bottle(-103, -62, 15, 90, 'fd-orange'),
+  ].join('');
+}
+
+// ---------- Heat: wavy arrows, drawn from where heat leaves to where it arrives ----------
+/** One wavy arrow from (x, y), `len` long, heading `deg` degrees (0 = right, 90 = down); `k` shrinks the whole arrow. */
+function wave(x, y, len, deg, amp = 5, k = 1) {
+  const half = (len - 10) / 3;
+  let d = 'M0 0';
+  for (let i = 0; i < 3; i++) d += `q${n1(half / 2)} ${i % 2 ? amp : -amp} ${n1(half)} 0`;
+  d += `L${n1(len - 7)} 0`;
+  return `<g transform="translate(${x} ${y}) rotate(${deg}) scale(${k})"><path class="heat__line" d="${d}"/><path class="heat__head" d="M${n1(len - 9)} -4.6L${len} 0L${n1(len - 9)} 4.6Z"/></g>`;
+}
+const heat = (arrows) => ({ layer: 1.5, size: null, cls: 'heat', markup: arrows.map((a) => wave(...a)).join('') });
+return { CAB, ROOM, CABINET, DOOR_FREEZER, DOOR_FRESH, FREEZER, FRESH, SLOT_DOWN, SLOT_UP, CAN, CAN_LIGHT, CAN_SHADE, CAN_DETAIL, DRIER, FAN, THERMO, EVAP_ZONE, COND_ZONE, PIPES, LOOP_ORDER, AIR, WIRE, fittings, food, wave, heat };
+})();
+__m["js/lessons/fridge.js"] = (() => {
+// How a refrigerator keeps food cold: one cutaway drawing, nine steps.
+//
+// The skill's worked example of a flat drawing of a real thing. Read it with
+// references/stage-2d.md §6. The drawing itself (measurements, outlines, tube
+// routes, fittings) is in fridge-art.js; its colours are in css/lesson.css.
+// This file is the lesson: the numbers, the camera stops, the labels, what is
+// lit in each step, and the text.
+//
+// Every number the learner sees (labels on the drawing, sentences, the table)
+// comes from the model below, so the three views cannot disagree.
+
+const { createPlate, form, shape, pipe, callout, view, flat } = __m["js/engine/draw.js"];
+const { MOTION } = __m["js/engine/stage.js"];
+const { StepCard, FactsCard } = __m["js/cards.js"];
+const ART = __m["js/lessons/fridge-art.js"];
+
+// ---------- The model: EXAMPLE figures for a typical household fridge (isobutane, R-600a) ----------
+const ROOM_C = 22;        // kitchen air
+const FRESH_C = 4;        // fresh-food space
+const FREEZER_C = -18;    // freezer
+const HOT_GAS_C = 70;     // refrigerant leaving the compressor
+const LIQUID_C = 35;      // leaving the back coils as liquid
+const BOIL_C = -25;       // boiling in the freezer coil (isobutane boils at -25 °C at 0.58 bar)
+const COLD_GAS_C = -20;   // leaving the freezer coil as gas
+const LOW_BAR = 0.6;      // pressure from the thin tube to the compressor
+const HIGH_BAR = 5;       // pressure from the compressor to the thin tube (isobutane condenses at 40 °C at 5.3 bar)
+const ON_C = 5;           // thermostat switches the compressor on
+const OFF_C = 3;          // and off
+const HEAT_MOVED = 2;     // parts of heat carried out per ...
+const WORK = 1;           // ... part of electricity (derived example, not a measurement)
+const HEAT_OUT = HEAT_MOVED + WORK;
+
+// A number and its unit stay on one line: the space between them does not break.
+const deg = (c) => `${c < 0 ? '−' : ''}${Math.abs(c)} °C`;
+const bar = (b) => `${b} bar`;
+
+// ---------- Camera stops: bottom-centre point, half width, height above it ----------
+// Each frames the part of the drawing a step is about, and nothing else. Labels
+// need no room here: the camera zooms out just enough to seat the step's labels,
+// and on a phone (labels hidden) the picture fills the stage.
+const STOPS = {
+  whole: { at: [12, 0], hw: 236, h: 722 },
+  comp: { at: [100, 0], hw: 92, h: 150 },
+  back: { at: [172, -150], hw: 110, h: 440 },
+  cap: { at: [142, -70], hw: 60, h: 110 },
+  evap: { at: [76, -490], hw: 72, h: 190 },
+  ctl: { at: [15, 0], hw: 176, h: 520 },
+};
+
+// A label on the drawing: text, the point it names, side, reach and drop (screen px), tone.
+const L = (text, at, side, reach, dy = 0, tone = 'quiet') => ({ text, at, side, reach, dy, tone });
+const labelId = (l) => `label:${l.text}:${l.tone}:${l.side}${l.reach}:${l.dy}`;
+
+const HEAT = {
+  in: [[-208, -590, 82, 0], [-208, -440, 82, 0], [-208, -290, 82, 0], [-208, -190, 82, 0], [30, -716, 60, 90]],
+  out: [[190, -530, 62, -32], [190, -450, 62, -32], [190, -370, 62, -32], [190, -240, 62, -32]],
+};
+const HEAT_BOIL = [[33, -598, 66, 0, 5, 0.46], [33, -562, 66, 0, 5, 0.46], [33, -532, 66, 0, 5, 0.46]];
+
+// What lights up in each step: actor id and the state class it takes.
+const LIT = {
+  fresh: ['fresh', 'is-active'], comp: ['zone:comp', 'is-active'], cond: ['zone:cond', 'is-active'],
+  cap: ['drier', 'is-active'], evap: ['zone:evap', 'is-active'], fan: ['fan', 'is-active'], thermo: ['thermo', 'is-active'],
+};
+// Steps about a stretch of tube: the tube itself glows.
+const GLOW = { loop: ART.LOOP_ORDER, cap: ['capillary'] };
+
+function fridgeScene(host, steps) {
+  const stage = createPlate(host, {
+    label: 'Side view of a refrigerator cut through the middle: freezer on top, fresh-food space below, compressor at the bottom rear, coils on the back, and a loop of tube joining them',
+    pad: { x: 8, top: 8, bottom: 8 }, maxZoom: 5, vignette: false,
+  });
+  for (const [id, s] of Object.entries(STOPS)) stage.add(`view:${id}`, view(s.hw, s.h));
+
+  const custom = (cls, markup, layer) => ({ layer, size: null, cls, markup });
+  const cabinet = form(ART.CABINET, { scale: 0.45, cls: 'fr-cabinet' });
+  const defs = `<defs>
+    <linearGradient id="fr-depth-back" x1="0" y1="0" x2="1" y2="0"><stop offset="0.4" class="fr-depth-stop" stop-opacity="0"/><stop offset="1" class="fr-depth-stop" stop-opacity="0.2"/></linearGradient>
+    <linearGradient id="fr-depth-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="fr-depth-stop" stop-opacity="0.17"/><stop offset="0.22" class="fr-depth-stop" stop-opacity="0"/></linearGradient></defs>`;
+  stage.add('cabinet', { ...cabinet, markup: defs + cabinet.markup });
+  stage.add('doors', form(`${ART.DOOR_FREEZER} ${ART.DOOR_FRESH}`, { scale: 0.3, cls: 'fr-door' }));
+  // Depth inside the two spaces: shade gathers towards the back wall and under the ceiling.
+  const depth = (d) => `<path class="fr-depth fr-depth--back" d="${d}"/><path class="fr-depth fr-depth--top" d="${d}"/>`;
+  stage.add('freezer', shape({ d: ART.FREEZER, cls: 'fr-freezer', layer: 0.2, extra: depth(ART.FREEZER) }));
+  stage.add('fresh', shape({ d: ART.FRESH, cls: 'fr-fresh', layer: 0.2, extra: depth(ART.FRESH) }));
+  stage.add('fittings', custom('fittings', ART.fittings(), 0.3));
+  stage.add('food', custom('food', ART.food(), 0.4));
+  stage.add('air:freezer', pipe(ART.AIR.freezer, { tone: 'air', w: 7, layer: 0.5 }));
+  stage.add('air:fresh', pipe(ART.AIR.fresh, { tone: 'air', w: 7, layer: 0.5 }));
+  stage.add('can', form(ART.CAN, { light: ART.CAN_LIGHT, shadow: ART.CAN_SHADE, detail: ART.CAN_DETAIL, scale: 0.1, cls: 'fr-can', layer: 0.6 }));
+  stage.add('drier', shape({ d: ART.DRIER, cls: 'fr-drier', layer: 1.2 }));
+  stage.add('fan', shape({ d: ART.FAN, cls: 'fr-fan', layer: 0.6 }));
+  stage.add('thermo', shape({ d: ART.THERMO, cls: 'fr-thermo', layer: 0.6, extra: '<circle class="dial" cx="-19" cy="-467" r="5.6"/><path class="dial__hand" d="M-19 -467l3.2 -3.4"/>' }));
+  stage.add('wire', custom('wire', `<path class="fr-wire" d="${ART.WIRE}"/>`, 0.7));
+
+  // A ring round a region that is not one shape of its own.
+  stage.add('zone:comp', shape({ d: ART.CAN, cls: 'is-zone', layer: 0.9 }));
+  stage.add('zone:cond', shape({ d: ART.COND_ZONE, cls: 'is-zone', layer: 0.9 }));
+  stage.add('zone:evap', shape({ d: ART.EVAP_ZONE, cls: 'is-zone', layer: 0.9 }));
+
+  // The loop. Each path is written the way the refrigerant travels.
+  const P = ART.PIPES;
+  stage.add('pipe:discharge', pipe(P.discharge, { tone: 'hot', w: 3.2 }));
+  stage.add('pipe:condenser', pipe(P.condenser, { tone: 'hot', to: 'mild', fade: [149, -566, 149, -260], w: 3.2 }));
+  stage.add('pipe:liquid', pipe(P.liquid, { tone: 'mild', w: 2.8 }));
+  stage.add('pipe:capillary', pipe(P.capillary, { tone: 'mild', to: 'cold', fade: [112, -110, 112, -500], thin: true, w: 1.3 }));
+  stage.add('pipe:evaporator', pipe(P.evaporator, { tone: 'cold', to: 'chill', fade: [79, -512, 79, -622], w: 3 }));
+  stage.add('pipe:suction', pipe(P.suction, { tone: 'chill', w: 3.4 }));
+
+  stage.add('heat:in', ART.heat(HEAT.in));
+  stage.add('heat:out', ART.heat(HEAT.out));
+  stage.add('heat:boil', ART.heat(HEAT_BOIL));
+
+  // One callout per label; it keeps its size on screen at every stop.
+  for (const s of steps) for (const l of s.state.labels) if (!stage.has(labelId(l))) stage.add(labelId(l), callout(l.text, l));
+
+  let first = true, loopWasOn = false;
+  function targets(state, withLabels) {
+    const here = { x: 0, y: 0, z: 0 };
+    const t = { [`view:${state.stop}`]: flat(...STOPS[state.stop].at) };
+    for (const id of ['cabinet', 'doors', 'freezer', 'fittings', 'food', 'can', 'drier']) t[id] = here;
+    for (const [key, [id, cls]] of Object.entries(LIT)) t[id] = { ...here, cls: state.lit === key ? cls : '' };
+    // Before the loop is introduced it is only hinted at; then it comes up stretch by stretch, in flow order.
+    ART.LOOP_ORDER.forEach((id, i) => {
+      const cls = `${state.flow ? 'is-flowing' : ''} ${GLOW[state.lit]?.includes(id) ? 'is-active' : ''}`;
+      t[`pipe:${id}`] = { ...here, o: state.loop ? 1 : 0.22, cls, delay: state.loop && !loopWasOn ? i * 150 : 0 };
+    });
+    if (state.air) { t['air:freezer'] = { ...here, cls: 'is-flowing', delay: 200 }; t['air:fresh'] = { ...here, cls: 'is-flowing', delay: 520 }; }
+    if (state.wire) t.wire = { ...here, delay: 300 };
+    for (const k of state.heat || []) t[`heat:${k}`] = { ...here, delay: 520 };
+    if (withLabels) state.labels.forEach((l, i) => { t[labelId(l)] = { ...flat(...l.at), ...MOTION.popIn, delay: 820 + i * 70 }; });
+    return t;
+  }
+  function show(state, { animate = true } = {}) {
+    // First paint: the drawing is simply there; only its labels pop in.
+    if (first) stage.set(targets(state, false), { animate: false });
+    stage.set(targets(state, true), { animate });
+    stage.say(state.say);
+    first = false;
+    loopWasOn = !!state.loop;
+  }
+  return { show, destroy: stage.destroy };
+}
+
+// ---------- The table: the same rows on every step, so a changed value is easy to spot ----------
+const RANGE_C = `${deg(BOIL_C).replace(' °C', '')} to ${deg(HOT_GAS_C)}`;
+const RANGE_BAR = `${LOW_BAR} to ${bar(HIGH_BAR)}`;
+const facts = ({ form: state = '', temp = '—', pressure = '—', active }) => ({
+  rows: [
+    { label: 'Kitchen air', value: deg(ROOM_C), active: active === 'room' },
+    { label: 'Fresh-food space', value: deg(FRESH_C), active: active === 'fresh' },
+    { label: 'Freezer', value: deg(FREEZER_C), active: active === 'freezer' },
+    { label: 'Refrigerant', detail: state, value: temp, active: active === 'temp' },
+    { label: 'Its pressure', value: pressure, active: active === 'pressure' },
+  ],
+  note: 'Example figures. 1 bar = normal air pressure.',
+});
+
+const steps = [
+  {
+    label: 'Heat leaks in', kind: 'Problem', title: 'Heat always leaks in',
+    body: [`This fridge is cut in half and seen from the side: door on the left, back on the right. The fresh-food space is kept at ${deg(FRESH_C)}, the freezer at ${deg(FREEZER_C)}.`,
+      `The kitchen is ${deg(ROOM_C)}, and heat flows from warm to cold. It seeps in through the walls and rushes in when the door opens.`],
+    note: { title: 'The problem', text: 'Thick foam walls slow the leak. Something still has to carry that heat back out.' },
+    state: {
+      stop: 'whole', lit: 'fresh', loop: false, flow: false, heat: ['in'], say: `Fresh food: ${deg(FRESH_C)}`,
+      labels: [
+        L(`Fresh food · ${deg(FRESH_C)}`, [36, -366], 'left', 174, 0, 'accent'),
+        L(`Freezer · ${deg(FREEZER_C)}`, [-40, -622], 'left', 121),
+        L('Foam insulation', [70, -679], 'right', 103),
+        L(`Kitchen · ${deg(ROOM_C)}`, [226, -110], 'right', 21),
+      ],
+    },
+    facts: facts({ active: 'fresh' }),
+  },
+  {
+    label: 'One sealed loop', kind: 'Concept', title: 'One sealed loop of tube',
+    body: ['A metal tube runs in a closed loop: through a pump at the bottom, down the coils on the back, and up into the freezer.',
+      `Sealed inside is a little <b>refrigerant</b>, a fluid that boils at a very low temperature. On its way round it swings between ${deg(BOIL_C)} and ${deg(HOT_GAS_C)}.`],
+    note: { title: 'Key idea', text: 'Nothing is used up. The same refrigerant goes round and round, picking heat up inside and dropping it outside.' },
+    state: {
+      stop: 'whole', lit: 'loop', loop: true, flow: true, say: 'The refrigerant loop',
+      labels: [
+        L('Refrigerant loop', [180, -420], 'right', 30, 0, 'accent'),
+        L('Freezer coil', [80, -622], 'right', 90, -22),
+        L('Back coils', [168, -302], 'right', 39),
+        L('Thin tube', [154, -112], 'right', 48, -23),
+        L('Compressor', [100, -58], 'right', 86),
+      ],
+    },
+    facts: facts({ form: 'round the loop', temp: RANGE_C, pressure: RANGE_BAR, active: 'temp' }),
+  },
+  {
+    label: 'Squeeze the gas', kind: 'Step', title: 'Squeezing the gas hot',
+    body: [`The <b>compressor</b> is a pump in a sealed steel can. It squeezes cold gas from ${bar(LOW_BAR)} up to ${bar(HIGH_BAR)}.`,
+      `Squeezing a gas heats it, as a bicycle pump warms in your hand. The gas leaves at about ${deg(HOT_GAS_C)}.`],
+    note: { title: 'Why make it hot?', text: `To give its heat to a ${deg(ROOM_C)} kitchen, the refrigerant must be hotter than the kitchen.` },
+    state: {
+      stop: 'comp', lit: 'comp', loop: true, flow: true, say: `Compressor: ${bar(LOW_BAR)} in, ${bar(HIGH_BAR)} out`,
+      labels: [
+        L('Compressor', [88, -56], 'right', 226, 0, 'accent'),
+        L(`Hot gas out · ${bar(HIGH_BAR)}`, [140, -36], 'right', 17, 106),
+        L(`Cold gas in · ${bar(LOW_BAR)}`, [72, -90], 'left', 4, -62),
+      ],
+    },
+    facts: facts({ form: 'hot gas', temp: deg(HOT_GAS_C), pressure: bar(HIGH_BAR), active: 'pressure' }),
+  },
+  {
+    label: 'Heat out the back', kind: 'Step', title: 'The back coils give off heat',
+    body: ['The hot gas climbs the back of the fridge and runs down a long zigzag of tube, the <b>condenser</b>. The kitchen air cools it.',
+      `As it gives up heat, the gas turns into liquid, still at ${bar(HIGH_BAR)}. It leaves the coils at about ${deg(LIQUID_C)}. That is why the back of a fridge feels warm.`],
+    state: {
+      stop: 'back', lit: 'cond', loop: true, flow: true, heat: ['out'], say: `Back coils: ${deg(HOT_GAS_C)} gas in, ${deg(LIQUID_C)} liquid out`,
+      labels: [
+        L('Back coils (condenser)', [168, -318], 'right', 104, 0, 'accent'),
+        L(`Hot gas in · ${deg(HOT_GAS_C)}`, [180, -560], 'right', 44, -20),
+        L(`Liquid out · ${deg(LIQUID_C)}`, [166, -176], 'right', 51),
+      ],
+    },
+    facts: facts({ form: 'warm liquid', temp: deg(LIQUID_C), pressure: bar(HIGH_BAR), active: 'temp' }),
+  },
+  {
+    label: 'Into a thin tube', kind: 'Step', title: 'A thin tube drops the pressure',
+    body: ['The warm liquid passes a filter and enters the <b>capillary tube</b>: metres of tube as fine inside as a pencil lead, coiled to save space.',
+      `Forcing its way through, the liquid loses its pressure: ${bar(HIGH_BAR)} at one end, ${bar(LOW_BAR)} at the other.`],
+    note: { title: 'Pressure sets the boiling point', text: `At lower pressure a liquid boils at a lower temperature: this one at ${deg(BOIL_C)} when it is at ${bar(LOW_BAR)}.` },
+    state: {
+      stop: 'cap', lit: 'cap', loop: true, flow: true, say: `Thin tube: ${bar(HIGH_BAR)} down to ${bar(LOW_BAR)}`,
+      labels: [
+        L('Capillary tube', [166, -99], 'right', 73, 0, 'accent'),
+        L('Filter', [171, -133], 'right', 57),
+        L(`Liquid in · ${bar(HIGH_BAR)}`, [166, -163], 'right', 73),
+        L(`To the freezer · ${bar(LOW_BAR)}`, [112, -152], 'left', 73),
+      ],
+    },
+    facts: facts({ form: 'cold liquid', temp: deg(BOIL_C), pressure: bar(LOW_BAR), active: 'pressure' }),
+  },
+  {
+    label: 'Soak up the heat', kind: 'Step', title: 'It boils inside the freezer',
+    body: [`The cold liquid enters the <b>evaporator</b>, a finned coil behind the back panel of the freezer. At ${deg(BOIL_C)} it is colder than the ${deg(FREEZER_C)} air around it.`,
+      'So heat flows from the air into the tube, and the liquid boils into gas. Boiling soaks up a lot of heat. This coil is the only cold-making part of the fridge.'],
+    state: {
+      stop: 'evap', lit: 'evap', loop: true, flow: true, heat: ['boil'], say: `Freezer coil: boiling at ${deg(BOIL_C)}`,
+      labels: [
+        L('Freezer coil (evaporator)', [67.5, -597], 'left', 67, -67, 'accent'),
+        L(`Cold liquid in · ${deg(BOIL_C)}`, [93, -512], 'left', 29, 53),
+        L(`Cold gas out · ${deg(COLD_GAS_C)}`, [96, -656], 'left', 58, -51),
+      ],
+    },
+    facts: facts({ form: 'cold gas', temp: deg(COLD_GAS_C), pressure: bar(LOW_BAR), active: 'temp' }),
+  },
+  {
+    label: 'Share the cold', kind: 'Step', title: 'A fan shares the cold air',
+    body: ['A small <b>fan</b> pulls freezer air through the cold coil and blows it back out. Some of it drops through an opening into the fresh-food space.',
+      `There it takes heat from the food, warms, and rises back to the coil. Just enough cold air goes down to hold ${deg(FRESH_C)}.`],
+    note: { title: 'Simplified', text: 'This is a frost-free fridge. Simpler ones have no fan, only a cold plate in each space.' },
+    state: {
+      stop: 'whole', lit: 'fan', loop: true, flow: true, air: true, say: 'The fan moves the cold air',
+      labels: [
+        L('Fan', [61, -648], 'right', 103, -19, 'accent'),
+        L('Cold air falls', [92, -330], 'right', 81),
+        L('Warmer air returns', [-78, -300], 'left', 77),
+      ],
+    },
+    facts: facts({ form: 'round the loop', temp: RANGE_C, pressure: RANGE_BAR, active: 'fresh' }),
+  },
+  {
+    label: 'Thermostat decides', kind: 'Control', title: 'The thermostat switches it',
+    body: [`A <b>thermostat</b> watches the temperature inside. Above ${deg(ON_C)} it switches the compressor on. At ${deg(OFF_C)} it switches it off, and the refrigerant stops moving.`,
+      'That is the hum you hear starting and stopping. Each time the door opens, warm air gets in and the next run comes sooner.'],
+    state: {
+      stop: 'ctl', lit: 'thermo', loop: true, flow: false, wire: true, say: `Thermostat: on above ${deg(ON_C)}, off at ${deg(OFF_C)}`,
+      labels: [
+        L(`Thermostat · off at ${deg(OFF_C)}`, [-30, -467], 'left', 143, 0, 'accent'),
+        L('Control wire', [116, -330], 'right', 80),
+        L('Compressor · off', [100, -58], 'right', 95),
+      ],
+    },
+    facts: facts({ form: 'compressor off', temp: 'at rest', pressure: '—', active: 'fresh' }),
+  },
+  {
+    label: 'Heat is only moved', kind: 'Recap', title: 'It moves heat, it makes no cold',
+    body: ['Round the loop once more: gas is squeezed hot, sheds heat at the back, turns liquid, loses pressure, and boils in the freezer.',
+      `A fridge makes no cold; it moves heat out. In this example, ${WORK} part of electricity moves ${HEAT_MOVED} parts of heat, so ${HEAT_OUT} parts leave at the back.`],
+    note: { title: 'The rule', text: 'Heat out = heat from the food + the compressor’s work. So an open fridge door warms the kitchen.' },
+    state: {
+      stop: 'whole', lit: 'loop', loop: true, flow: true, air: true, heat: ['in', 'out'], say: `Heat in ${HEAT_MOVED} + work ${WORK} = heat out ${HEAT_OUT}`,
+      labels: [
+        L(`Heat out · ${HEAT_OUT} parts`, [168, -398], 'right', 69, 0, 'accent'),
+        L(`Heat in · ${HEAT_MOVED} parts`, [36, -366], 'left', 174),
+        L(`Electricity · ${WORK} part`, [100, -58], 'right', 86),
+      ],
+    },
+    facts: facts({ form: 'round the loop', temp: RANGE_C, pressure: RANGE_BAR }),
+  },
+];
+
+const __default = {
+  id: 'keeping-cold',
+  title: 'Keeping Food Cold',
+  summary: 'A fridge does not make cold. Watch it carry heat out of the box.',
+  createScene: (el) => fridgeScene(el, steps),
+  cards: [StepCard, FactsCard('The numbers')],
+  steps,
+  legend: {
+    items: [
+      { tone: 'hot', text: 'Hot gas' }, { tone: 'mild', text: 'Warm liquid' },
+      { tone: 'cold', text: 'Cold liquid' }, { tone: 'chill', text: 'Cold gas' }, { tone: 'air', text: 'Cold air' }, { swatch: '--heat', text: 'Heat' },
+    ],
+    note: 'Side view, cut in half. Coils turned side-on; not to scale.',
+  },
+};
+return { default: __default };
+})();
+__m["js/course.js"] = (() => {
+// Course outline. Titles live here so the sidebar renders before any lesson
+// code is fetched; each lesson is its own lazy chunk.
+
+const COURSE = {
+  name: 'How a Fridge',
+  mark: 'Works',
+  // localStorage prefix. Set it ONCE, as data-storage on <html> in index.html:
+  // the theme script in <head> needs it before any module loads.
+  storage: document.documentElement.dataset.storage || 'fridge-primer',
+  chapters: [
+    {
+      title: 'The refrigerator',
+      lessons: [
+        { id: 'keeping-cold', title: 'Keeping Food Cold', load: () => Promise.resolve(__m["js/lessons/fridge.js"]) },
+      ],
+    },
+  ],
+};
+
+const allLessons = () => COURSE.chapters.flatMap((c) => c.lessons);
+return { COURSE, allLessons };
+})();
+__m["js/theme.js"] = (() => {
+// Theme switching that feels fluid instead of flipping.
+//
+// With the View Transitions API the browser keeps a picture of the old theme
+// on screen while the new one is revealed through a circle that grows out of
+// the toggle button. Where the API is missing, every colour eases across
+// instead (the .is-theming rule in the stylesheet). With reduced motion on,
+// the theme simply changes.
+//
+// The stylesheet must switch off the default cross-fade, or both play at once:
+//   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+const THEME_MOTION = { reveal: 620, ease: 'cubic-bezier(0.4, 0, 0.2, 1)', fade: 520 };
+
+const ICON = {
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+};
+
+/**
+ * Draw the tab icon in the current accent colour, so a new skin or brand
+ * colour needs no hand-edited favicon. Call once at start; switchTheme()
+ * calls it again because some skins change the accent in dark mode.
+ */
+function paintFavicon() {
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (!accent) return;
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1.5l6 3.4v6.2l-6 3.4-6-3.4V4.9z' fill='${accent}'/></svg>`;
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+/** Draw the icon for the theme the button would switch TO, and name it. */
+function paintToggle(btn) {
+  const dark = currentTheme() === 'dark';
+  btn.innerHTML = dark ? ICON.sun : ICON.moon;
+  btn.setAttribute('aria-label', dark ? 'Switch to the light theme' : 'Switch to the dark theme');
+}
+
+/**
+ * Flip the theme, revealing the new one from `btn`.
+ * `onApply(theme)` runs at the moment the page changes: use it for anything
+ * that does not follow CSS on its own, such as a WebGL scene's ink colour.
+ * Returns the new theme name so the caller can save it.
+ */
+function switchTheme(btn, { onApply } = {}) {
+  const root = document.documentElement;
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  const apply = () => { root.dataset.theme = next; paintToggle(btn); paintFavicon(); onApply?.(next); };
+
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return next; }
+
+  if (!document.startViewTransition) {
+    root.classList.add('is-theming');
+    apply();
+    setTimeout(() => root.classList.remove('is-theming'), THEME_MOTION.fade);
+    return next;
+  }
+
+  // Grow from the centre of the button to the farthest corner of the window.
+  const box = btn.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready
+    .then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: THEME_MOTION.reveal, easing: THEME_MOTION.ease, pseudoElement: '::view-transition-new(root)' },
+    ))
+    .catch(() => { /* transition skipped (tab hidden, or a newer one started): the theme is already applied */ });
+  return next;
+}
+return { THEME_MOTION, paintFavicon, currentTheme, paintToggle, switchTheme };
+})();
+__m["js/main.js"] = (() => {
+// App shell: router, sidebar, lesson frame, step rail, keyboard, persistence.
+// Rendering is template strings + delegated listeners. No framework: the DOM
+// is small and the moving part is the stage, which manages itself.
+
+const { COURSE, allLessons } = __m["js/course.js"];
+const { switchTheme, paintToggle, paintFavicon } = __m["js/theme.js"];
+
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(`${COURSE.storage}:${key}`)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`${COURSE.storage}:${key}`, JSON.stringify(value)); } catch { /* private mode */ } },
+};
+
+const state = { lesson: null, index: 0, scene: null, cards: [], token: 0 };
+const app = document.getElementById('app');
+
+app.innerHTML = `
+  <header class="topbar">
+    <button class="icon-btn menu-btn" data-menu aria-label="Course menu">☰</button>
+    <div class="brand">${COURSE.name}<mark>${COURSE.mark}</mark></div>
+    <div class="topbar__spacer"></div>
+    <button class="icon-btn theme-btn" data-theme-toggle></button>
+  </header>
+  <div class="workspace">
+    <aside class="side" aria-label="Course">
+      <div class="side__head"><b>Course</b><span>${allLessons().length} lesson${allLessons().length === 1 ? '' : 's'}</span></div>
+      <nav class="tree"></nav>
+      <div class="panel progress" role="status"><span>Progress</span><div class="meter"><i></i></div><span data-progress></span></div>
+    </aside>
+    <main class="card lesson">
+      <header class="lesson__head"><div><h1></h1><p></p></div><div class="lesson__trail"><b data-chapter></b><div class="eyebrow" data-nth></div></div></header>
+      <section class="panel stage" aria-label="Diagram"><div class="stage__host"></div><div class="stage__legend"></div></section>
+      <section class="panel steps" aria-label="Steps in this lesson">
+        <div class="steps__head"><span class="eyebrow">In this lesson</span><span class="eyebrow"><span class="steps__hint"><kbd>←</kbd> <kbd>→</kbd> to step · </span><span data-step-count></span></span></div>
+        <div class="steps__list"></div>
+      </section>
+    </main>
+    <aside class="rail" aria-label="Lesson notes"></aside>
+  </div>`;
+
+const $ = (sel) => app.querySelector(sel);
+
+// ---------- Sidebar ----------
+function renderTree() {
+  const done = new Set(store.get('done', []));
+  $('.tree').innerHTML = COURSE.chapters.map((c, i) => `
+    <details open>
+      <summary>${String(i + 1).padStart(2, '0')}. ${c.title}<span>${c.lessons.filter((l) => done.has(l.id)).length}/${c.lessons.length}</span></summary>
+      ${c.lessons.map((l) => `<a href="#/${l.id}" class="${done.has(l.id) ? 'is-done' : ''}" ${l.id === state.lesson?.id ? 'aria-current="page"' : ''}>${l.title}</a>`).join('')}
+    </details>`).join('');
+  const total = allLessons().length;
+  $('[data-progress]').textContent = `${done.size} / ${total}`;
+  $('.meter i').style.width = `${(done.size / total) * 100}%`;
+}
+
+// ---------- Lesson ----------
+async function open(id, step = 0) {
+  const entry = allLessons().find((l) => l.id === id) || allLessons()[0];
+  const token = ++state.token; // ignore out-of-order loads
+  const lesson = (await entry.load()).default;
+  if (token !== state.token) return;
+
+  state.scene?.destroy();
+  state.lesson = lesson;
+  document.title = `${lesson.title} · ${COURSE.name} ${COURSE.mark}`;
+  const chapter = COURSE.chapters.find((c) => c.lessons.includes(entry));
+  $('.lesson__head h1').textContent = lesson.title;
+  $('.lesson__head p').textContent = lesson.summary || '';
+  $('[data-chapter]').textContent = chapter.title;
+  $('[data-nth]').textContent = `Lesson ${chapter.lessons.indexOf(entry) + 1} of ${chapter.lessons.length}`;
+
+  $('.steps__list').innerHTML = lesson.steps.map((s, i) => `<button class="steps__item" data-go="${i}"><i>${i + 1}</i>${s.label}</button>`).join('');
+
+  const ctx = { next, back, nextLessonLabel };
+  state.cards = lesson.cards.map((make) => make(lesson, ctx));
+  $('.rail').replaceChildren(...state.cards.map((c) => c.el));
+  for (const el of [$('.steps'), ...$('.rail').children]) { el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh'); }
+
+  // Optional colour key under the picture: lesson.legend = { items: [{ tone, text }], note }.
+  // `tone` is a pipe tone (draw.js), so the dot is the colour of that flow. For
+  // a mark that is not a pipe, give `swatch`: the name of a colour token ('--heat').
+  const key = lesson.legend;
+  $('.stage__legend').innerHTML = key
+    ? key.items.map((it) => `<span class="legend__item"><i class="legend__dot" style="background:var(${it.swatch || `--pipe-${it.tone}`})"></i>${it.text}</span>`).join('') + (key.note ? `<span class="legend__note">${key.note}</span>` : '')
+    : '';
+
+  state.scene = lesson.createScene($('.stage__host'));
+  state.index = -1;
+  go(Math.min(Math.max(step, 0), lesson.steps.length - 1), { intro: true });
+  // Web fonts can arrive after this first layout and widen the step labels,
+  // which leaves a deep-linked late step off the end of the rail. Centre again.
+  document.fonts?.ready.then(() => { const el = $('.steps__item.is-active'); if (el && token === state.token) centreInRail(el); });
+  renderTree();
+  $('.side').classList.remove('is-open');
+}
+
+function go(i, { intro = false } = {}) {
+  const { lesson } = state;
+  if (i < 0 || i >= lesson.steps.length) return;
+  const dir = i >= state.index ? 1 : -1;
+  state.index = i;
+  state.scene.show(lesson.steps[i].state, { animate: true, intro });
+  [...$('.steps__list').children].forEach((el, k) => {
+    el.classList.toggle('is-done', k < i);
+    el.classList.toggle('is-active', k === i);
+    if (k === i) { el.setAttribute('aria-current', 'step'); centreInRail(el); }
+    else el.removeAttribute('aria-current');
+  });
+  $('[data-step-count]').textContent = `Step ${i + 1} of ${lesson.steps.length}`;
+  state.cards.forEach((c) => c.update(i, dir));
+  if (i === lesson.steps.length - 1 && !intro) {
+    const done = new Set(store.get('done', []));
+    if (!done.has(lesson.id)) { done.add(lesson.id); store.set('done', [...done]); renderTree(); }
+  }
+  try { history.replaceState(null, '', `#/${lesson.id}/${i + 1}`); } catch { /* sandboxed frame */ } // stepping does not pile up history
+}
+
+// Scroll the step rail sideways only. (scrollIntoView would also scroll the
+// PAGE in the single-column layout and push the lesson title off screen.)
+function centreInRail(el) {
+  const list = el.parentElement;
+  const a = list.getBoundingClientRect(), b = el.getBoundingClientRect();
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  list.scrollTo({ left: list.scrollLeft + b.left - a.left - (a.width - b.width) / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+function following() {
+  const list = allLessons();
+  return list[(list.findIndex((l) => l.id === state.lesson.id) + 1) % list.length];
+}
+// With a single lesson, "the next lesson" is this one: say "Start again" and
+// go to step 1 directly. (Setting the hash to the same lesson id is ignored by
+// route(), so the starter's button did nothing on a one-lesson site.)
+const nextLessonLabel = () => (following().id === state.lesson.id ? 'Start again from step 1' : `Next lesson: ${following().title}`);
+function next() {
+  if (state.index < state.lesson.steps.length - 1) go(state.index + 1);
+  else if (following().id === state.lesson.id) go(0);
+  else location.hash = `#/${following().id}`;
+}
+const back = () => go(state.index - 1);
+
+// ---------- Routing and input ----------
+function route() {
+  const [, id, step] = location.hash.split('/');
+  if (state.lesson && id === state.lesson.id) { if (step && +step - 1 !== state.index) go(+step - 1); return; }
+  open(id, step ? +step - 1 : 0);
+}
+addEventListener('hashchange', route);
+
+app.addEventListener('click', (e) => {
+  const goBtn = e.target.closest('[data-go]');
+  if (goBtn) return go(+goBtn.dataset.go);
+  if (e.target.closest('[data-menu]')) return $('.side').classList.toggle('is-open');
+  const themeBtn = e.target.closest('[data-theme-toggle]');
+  if (themeBtn) store.set('theme', switchTheme(themeBtn));
+});
+paintToggle($('[data-theme-toggle]'));
+paintFavicon();
+
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
+  if (e.key === 'Escape') $('.side').classList.remove('is-open');
+});
+
+route();
+
+// Handle for checking a build from the console or a test script:
+//   __primer.state.index   __primer.go(3)   __primer.next()   __primer.back()
+window.__primer = { state, go, next, back };
+return {  };
+})();
+</script>
+</body>
+</html>

@@ -1,27 +1,61 @@
-"""Rebuild the starter examples on the GitHub Pages site from the skill's starters.
+"""Rebuild the examples on the GitHub Pages site that ship with the skill.
 
-    python tools/build_examples.py
+    python tools/build_examples.py                      pack them into docs/examples/
+    python tools/build_examples.py --assemble <folder>  also leave the fridge example there as a runnable project
 
-Packs each starter into one HTML file in docs/examples/. The other examples
-there were built by Claude with the skill and are kept as they were made.
-Refresh docs/previews/<name>.jpg by hand (a 1440 x 900 screenshot) if a
-starter's look changes.
+Packs each starter into one HTML file in docs/examples/. The worked example
+(skills/interactive-primer/assets/example-fridge) holds only its own files, so
+it is laid over a copy of the 2D starter first: it always runs on the current
+engine. The other examples in docs/examples/ were built by Claude with the
+skill and are kept as they were made.
+
+Refresh docs/previews/<name>.jpg by hand (a 1440 x 900 screenshot) if an
+example's look changes.
 """
 
+import argparse
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STARTERS = ROOT / "skills" / "interactive-primer" / "assets"
+ASSETS = ROOT / "skills" / "interactive-primer" / "assets"
 BUNDLE = ROOT / "skills" / "interactive-primer" / "scripts" / "bundle.py"
 OUT = ROOT / "docs" / "examples"
 
-JOBS = [
+STARTERS = [
     ("starter-2d", "index.html", "primer-lab.html"),
     ("starter-2d", "deck.html", "surviving-the-spike.html"),
     ("starter-3d", "index.html", "lever-bench.html"),
 ]
+OVERLAYS = [  # (base starter, example folder, packed name)
+    ("starter-2d", "example-fridge", "keeping-food-cold.html"),
+]
 
-for folder, entry, name in JOBS:
-    subprocess.run([sys.executable, str(BUNDLE), str(STARTERS / folder), "--entry", entry, "--out", str(OUT / name)], check=True)
+
+def pack(folder: Path, entry: str, name: str) -> None:
+    subprocess.run([sys.executable, str(BUNDLE), str(folder), "--entry", entry, "--out", str(OUT / name)], check=True)
+
+
+def assemble(base: str, example: str, dest: Path) -> None:
+    """The starter with the example's files laid over it: the same thing a builder does by hand."""
+    shutil.copytree(ASSETS / base, dest, dirs_exist_ok=True)
+    shutil.copytree(ASSETS / example, dest, dirs_exist_ok=True)
+
+
+parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+parser.add_argument("--assemble", metavar="FOLDER", help="also write the fridge example as a runnable project into FOLDER")
+args = parser.parse_args()
+
+for folder, entry, name in STARTERS:
+    pack(ASSETS / folder, entry, name)
+
+for base, example, name in OVERLAYS:
+    with tempfile.TemporaryDirectory() as tmp:
+        assemble(base, example, Path(tmp))
+        pack(Path(tmp), "index.html", name)
+    if args.assemble:
+        assemble(base, example, Path(args.assemble))
+        print(f"runnable project: {args.assemble}")

@@ -69,6 +69,8 @@ Read `references/design-approach.md`.
 
 The 2D starter has the parts for this in `js/engine/draw.js`: a smooth curve through measured points, a painted outline, inner regions, tubes with quiet flow marks, side labels that keep their size and camera stops that make room for them. `references/stage-2d.md` §6 "Flat drawing of a real thing" shows how they fit together, and how to choose the view (front, side or cut open). They give the technique, not the likeness: the measuring, the named routes and the checking are still yours.
 
+`assets/example-fridge/` is a complete lesson made this way: a refrigerator cut open and seen from the side, nine steps. Read its `fridge-art.js` (measurements first, then outlines and tube routes) and `fridge.js` (camera stops, labels, what lights up in each step) before you draw your own subject. Its README says how to run it.
+
 Say it in one plain sentence ("I'll draw this as boxes and arrows with requests moving between them, and you step through it with Next"). Do not use the internal names (walkthrough, bench, declarative diagram, or the names of the reference sites) in anything the user reads: questions, plans, reports.
 
 Ask only when the subject fits two rows equally well, and ask by describing the two pictures, for example: "Should this be a flat diagram of boxes and arrows you step through, or a 3D model of the device you can turn and adjust?" Otherwise choose, say what you chose, and build.
@@ -91,7 +93,7 @@ python <skill>/scripts/serve.py <project-folder> 4173
 
 Use that server, not `file://` (ES modules will not load) and not `python -m http.server` (it caches modules, so edits seem not to apply). Both starters are plain ES modules with no build step; they drop into a Vite vanilla project unchanged when the user wants a production build.
 
-Both starters are complete working examples. Replace their lessons, names and tokens, and build on their engines. If an engine falls short for your scene, fix or extend it in your copy and say so in your report; do not work around it in every lesson.
+Both starters are complete working examples. Replace their lessons, names and tokens, and build on their engines. `assets/example-fridge/` is a third worked example, for a real thing drawn flat; it holds only one lesson's own files and runs laid over a copy of the 2D starter. If an engine falls short for your scene, fix or extend it in your copy and say so in your report; do not work around it in every lesson.
 
 In the 2D starter, set the site's storage prefix once, as `data-storage` on `<html>` in `index.html` (or `deck.html`), and the page `<title>`. The tab icon takes the accent colour by itself.
 
@@ -157,7 +159,7 @@ Fix what you find, then report what you built, what you assumed, and anything le
 - **Realistic before schematic.** Anything with a real form is drawn as that form, to textbook-illustration standard, with reference pictures asked for when it matters. Boxes are for abstractions only.
 - **Closed-form over simulation.** Give each lesson a small `solve()` or scripted behaviour whose result is known to be right, and derive every displayed number and any code listing from the same parameters.
 - **Honest scope.** Show unbuilt sections only if they say so when clicked. Say in the UI what the model simplifies.
-- **Original work.** The reference sites are for learning the method. Give each build its own subject treatment, text, artwork and skin; do not reproduce their lessons, illustrations or branding. The starters' own examples (binary search, caching, a queue under a sale spike, a lever) are demonstrations: a request on the same topic still gets its own cast, text and layout.
+- **Original work.** The reference sites are for learning the method. Give each build its own subject treatment, text, artwork and skin; do not reproduce their lessons, illustrations or branding. The bundled examples (binary search, caching, a queue under a sale spike, a lever, a refrigerator) are demonstrations: a request on the same topic still gets its own cast, text and layout.
 
 ## Reference files
 
@@ -170,5 +172,6 @@ Fix what you find, then report what you built, what you assumed, and anything le
 | `references/content-brief.md` | gathering inputs, lesson schemas per shape, writing rules, review checklist |
 | `references/example-prompts.md` | the user asks how to request a site, or you need to see what a complete request contains |
 | `references/stage-2d.md` | working in `assets/starter-2d` |
+| `assets/example-fridge/` | drawing a real thing flat: a complete lesson to read as the model (start with its `README.md`) |
 | `references/deck.md` | building a presentation, or packing anything into one HTML file |
 | `references/stage-3d.md` | working in `assets/starter-3d` |
