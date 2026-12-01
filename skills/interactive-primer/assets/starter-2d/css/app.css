@@ -216,9 +216,14 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 :root[data-theme="dark"] .link__line { stroke: var(--ink-2); }
 :root[data-theme="dark"] #st-head path { fill: var(--ink-2); }
 
-/* ---------- Front-view drawing (js/engine/draw.js) ---------- */
+/* ---------- Flat drawing (js/engine/draw.js) ---------- */
 .stage.is-plate .floor { fill: none; } /* a drawing of a real thing stands on no floor pattern */
 .stage.is-plate::after { background: radial-gradient(ellipse at center, transparent 74%, var(--stage) 100%); } /* the drawing fills the stage: keep its corners clear */
+.stage.is-plate--clear::after { display: none; } /* createPlate({ vignette: false }): a solid, light subject up close */
+/* The panel is a column: label chip (narrow screens), picture, colour key. The
+   picture gets what is left, so nothing ever lies on top of it. */
+.stage.is-plate { display: flex; flex-direction: column; }
+.stage.is-plate .stage__host { position: relative; inset: auto; flex: 1; min-height: 0; height: auto; }
 .form__fill { fill: var(--form-fill); fill-opacity: var(--form-alpha); }
 .form__rim { fill: none; stroke: var(--form-rim); stroke-opacity: var(--form-rim-alpha); stroke-linejoin: round; }
 .form__light { fill: var(--form-light); fill-opacity: var(--form-light-alpha); }
@@ -236,6 +241,8 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .shape.is-active .shape__ring, .shape.is-found .shape__ring { opacity: 1; }
 .shape.is-found .shape__halo { opacity: 0.25; }
 .shape.no-fill .shape__fill { fill: none; }
+/* cls 'is-zone': an invisible region that shows only its accent ring, to light a group of parts. */
+.shape.is-zone .shape__fill, .shape.is-zone .shape__edge { fill: none; stroke: none; }
 
 /* A tube that carries a flow. Its flow marks are quiet on purpose: thin light
    streaks inside the tube and small arrowheads, so the drawing stays readable. */
@@ -243,17 +250,23 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .pipe__edge { stroke: var(--p-edge); }
 .pipe__body { stroke: var(--p-body); }
 .pipe__shine { stroke: var(--pipe-shine); }
-.pipe__cap { stroke-opacity: 0.9; }
+.pipe__cap { stroke: var(--p-body); stroke-opacity: 0.9; }
+.pipe__dim { stroke: var(--pipe-dim); }
+.pipe .pipe__glow { stroke: var(--accent); stroke-width: var(--glow-w, 12px); opacity: 0; transition: opacity 0.4s; }
+.pipe.is-active .pipe__glow { opacity: 0.36; }
+.pipe--toned { --flow-streak: var(--p-edge); --flow-arrow: var(--p-edge); }
+.pipe--toned .pipe__arrow { stroke: none; }
 .pipe { --streak-w: 1.6px; --streak-len: 7px; --streak-gap: 22px; --streak-time: 0.5s; } /* length, gap and width are re-set from the zoom by draw.js */
 .pipe .pipe__streak { stroke: var(--flow-streak); stroke-width: var(--streak-w); stroke-dasharray: var(--streak-len) var(--streak-gap); opacity: 0; transition: opacity 0.35s; }
 .pipe.is-flowing .pipe__streak { opacity: 0.95; animation: streak var(--streak-time) linear infinite; }
 .pipe .pipe__arrow { fill: var(--flow-arrow); stroke: var(--p-edge); stroke-width: 0.9px; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 0.35s; }
 .pipe.is-flowing .pipe__arrow { opacity: 1; }
 
-.callout__lead { fill: none; stroke: var(--tag-fill); stroke-linejoin: round; }
-.callout__dot { fill: var(--tag-fill); stroke: var(--stage); }
-.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); }
-.t-callout { font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
+/* Callouts are drawn in screen px (draw.js keeps them one size at any zoom). */
+.callout__lead { fill: none; stroke: var(--tag-fill); stroke-width: 1.4px; stroke-linejoin: round; }
+.callout__dot { fill: var(--tag-fill); stroke: var(--stage); stroke-width: 1.4px; }
+.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: 1px; }
+.t-callout { font-size: 14.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
 .callout--accent .callout__pill, .callout--accent .callout__dot { fill: var(--accent); }
 .callout--accent .callout__lead { stroke: var(--accent); }
 .callout--accent .t-callout { fill: var(--on-accent); }
@@ -264,12 +277,13 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 
 /* The step's label as a chip, for narrow stages where side labels do not fit (stage.say in draw.js). */
 .stage__say { display: none; }
-/* Colour key for the flows, bottom-left of the stage (lesson.legend). */
-.stage__legend { position: absolute; z-index: 2; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 12px; max-width: min(260px, calc(100% - 24px)); border-radius: 10px; background: color-mix(in oklab, var(--paper) 88%, transparent); border: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+/* Colour key for the flows: a strip under the picture (lesson.legend). */
+.stage__legend { position: relative; z-index: 2; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 8px 14px; background: var(--paper); border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+.stage:not(.is-plate) .stage__legend { position: absolute; inset: auto 0 0 0; } /* a key on an isometric stage lies over its foot */
 .stage__legend:empty { display: none; }
 .legend__item { display: inline-flex; align-items: center; gap: 6px; }
 .legend__dot { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--obj-ink); }
-.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; }
+.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; margin-left: auto; }
 
 /* ---------- Keyframes ---------- */
 @keyframes page-in { from { opacity: 0; transform: translateX(var(--slide, 24px)); } }
@@ -303,9 +317,10 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
   .workspace > *, .lesson > *, .rail > * { min-width: 0; }
   .steps__hint { display: none; }
   .callout { display: none; }
-  .stage__say:not(:empty) { display: block; position: absolute; z-index: 2; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
-  .stage__legend { left: 8px; bottom: 6px; max-width: calc(100% - 16px); gap: 3px 10px; padding: 5px 9px; font-size: 11px; }
-  .legend__note { font-size: 10.5px; }
+  .stage__say:not(:empty) { display: block; position: relative; z-index: 2; flex: none; align-self: flex-start; margin: 8px 8px 0; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
+  .lesson .stage.is-plate { height: clamp(300px, 54dvh, 560px); } /* the chip and the key take two rows: give the picture room */
+  .stage__legend { gap: 3px 10px; padding: 6px 10px; font-size: 11px; }
+  .legend__note { font-size: 10.5px; margin-left: 0; }
   .legend__dot { width: 9px; height: 9px; }
 }
 @media (max-width: 639px) {

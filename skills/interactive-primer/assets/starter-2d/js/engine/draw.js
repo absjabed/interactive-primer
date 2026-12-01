@@ -1,28 +1,30 @@
-// Front-view drawing parts: for a real thing drawn realistically (a body, an
-// organ, a machine, a building) instead of blocks on an isometric floor.
+// Flat drawing parts: for a real thing drawn realistically (a body, an organ,
+// a machine, a building) instead of blocks on an isometric floor. The view is
+// whichever flat one shows the lesson best: from the front, from the side, or
+// cut open.
 //
 // The isometric parts in parts.js draw solids around a floor point. These draw
 // a FLAT VIEW: markup is written in plain screen coordinates (x right, y down)
 // and every actor sits at the origin, so the camera can move from the whole
-// drawing into one region and everything stays where it is. Sizes are in world
-// units, so a pipe looks like a tube at any zoom; only its flow marks keep a
-// readable size on screen.
+// drawing into one region and everything stays where it is. The drawing is in
+// world units, so a pipe looks like a tube at any zoom; flow marks and labels
+// keep one readable size on screen.
 //
 //   createPlate()  a stage for such a drawing: no floor grid, clear corners, a phone label
 //   through()      a smooth curve through measured points; mirror() for the other side
 //   form()         the subject's outline, painted: soft rim, light, grooves, shade
 //   shape()        an inner region (an organ, a tank, a room) with accent states
 //   pipe()         a shaded tube along any path; when flowing it shows small
-//                  arrowheads and thin moving streaks; `fade` shades it from one colour to another
-//   callout()      a label beside the drawing with a leader to its part
+//                  arrowheads and thin moving streaks; `fade` runs its colour from one tone to another
+//   callout()      a label beside the drawing with a leader to its part; the camera makes room for it
 //   view()         an invisible box the camera frames (one per camera stop)
 //   flat()         the stage position of a screen point (for callouts and views)
 //   local()        place markup drawn at another scale (an enlarged detail)
 //
-// Colour only through tokens (css/tokens.css, "Front-view drawing"); no hex
-// values in markup. See references/stage-2d.md §6 "Front-view drawing".
+// Colour only through tokens (css/tokens.css, "Flat drawing"); no hex values
+// in markup. See references/stage-2d.md §6 "Flat drawing of a real thing".
 
-import { CX, SY } from './iso.js';
+import { CX, SY, project } from './iso.js';
 import { createStage } from './stage.js';
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -30,21 +32,26 @@ const f = (n) => +n.toFixed(1);
 let uid = 0;
 
 /**
- * A stage for a front-view drawing. Same options and API as createStage, plus
- * `stage.say(text)`: on a narrow screen the side labels are hidden (they would
- * run off the stage) and this text is shown as a chip over the picture.
+ * A stage for a flat drawing. Same options and API as createStage, plus
+ *   vignette  false leaves the corners untinted: for a solid, light subject
+ *             that fills the stage when the camera is close
+ *   stage.say(text)  on a narrow screen the side labels are hidden (they would
+ *             run off the stage) and this text is shown in a chip above the picture
+ * The colour key (lesson.legend) and the chip are rows of the panel, not
+ * overlays, so the picture is never underneath them.
  */
-export function createPlate(host, opts) {
+export function createPlate(host, { vignette = true, ...opts } = {}) {
   const panel = host.closest('.stage') || host.parentElement;
-  panel.classList.add('is-plate');
+  const classes = ['is-plate', ...(vignette ? [] : ['is-plate--clear'])];
+  panel.classList.add(...classes);
   const chip = document.createElement('div');
   chip.className = 'stage__say';
   chip.setAttribute('aria-hidden', 'true');
-  panel.append(chip);
+  panel.prepend(chip);
   const stage = createStage(host, opts);
   const destroy = stage.destroy;
   stage.say = (text = '') => { chip.textContent = text; };
-  stage.destroy = () => { chip.remove(); panel.classList.remove('is-plate'); destroy(); };
+  stage.destroy = () => { chip.remove(); panel.classList.remove(...classes); destroy(); };
   return stage;
 }
 
@@ -95,13 +102,15 @@ export const mirror = (pts) => pts.map(([x, y, c]) => [-x, y, c]);
  * all blurred and clipped to the outline. `detail` is crisp surface lines.
  * The band widths and blurs suit a drawing about 700 world units tall; pass
  * `scale` = its height / 700 for another size. The camera ignores it (size: null).
+ * `cls` is a class of your own: a second material (a black motor beside a
+ * cream cabinet) sets the --form-* tokens for that class in the stylesheet.
  */
-export function form(d, { detail = '', light = '', groove = '', shadow = '', scale = 1 } = {}) {
+export function form(d, { detail = '', light = '', groove = '', shadow = '', scale = 1, cls = '', layer = 0 } = {}) {
   const id = `form${++uid}`;
   const rim = [56, 38, 24, 13, 6].map((w) => `<path class="form__rim" d="${d}" style="stroke-width:${f(w * scale)}px"/>`).join('');
   const blur = (name, sd) => `<filter id="${id}${name}" x="-10%" y="-5%" width="120%" height="110%"><feGaussianBlur stdDeviation="${(sd * scale).toFixed(2)}"/></filter>`;
   return {
-    layer: 0, size: null, cls: 'form',
+    layer, size: null, cls: `form ${cls}`,
     markup: `<defs><clipPath id="${id}"><path d="${d}"/></clipPath>${blur('a', 3.4)}${blur('b', 1.9)}</defs>
       <path class="form__fill" d="${d}"/>
       <g clip-path="url(#${id})">${rim}
@@ -155,32 +164,42 @@ function arrowsAlong(d, w, unit) {
 /**
  * Something that carries a flow along path `d`: a vessel, a pipe, a duct, a
  * wire. Draw the path in the direction of the flow.
- *   tone   names its colour: the tokens --pipe-<tone> and --pipe-<tone>-edge.
- *          'warm' and 'cool' are defined; add your own pair for other names
- *   w      tube width in the path's units
- *   fade   [x1, y1, x2, y2]: a thin tube that shades from `tone` to `to`
- *          between these points (where one kind of flow turns into another)
- *   tube   false draws the flow marks only (for a path inside a drawn part)
- *   unit   the path's units per world unit when `wrap` scales it (1 = world)
- * State `is-flowing` shows the flow: small arrowheads along the tube and thin
- * light streaks travelling inside it. The streaks keep a fine, readable size
- * on screen at any zoom, so they never hide the drawing.
+ *   tone    names its colour: the tokens --pipe-<tone> and --pipe-<tone>-edge.
+ *           'warm' and 'cool' are defined; add your own pair for other names
+ *   w       tube width in the path's units
+ *   fade    [x1, y1, x2, y2]: the colour runs from `tone` to `to` between
+ *           these points (where the thing flowing changes: gas to liquid,
+ *           oxygen-rich to oxygen-poor)
+ *   thin    true draws a flat hairline with no shading or arrowheads (a
+ *           capillary, a wire): for tubes about 1.5 units wide or less
+ *   tube    false draws the flow marks only (for a path inside a drawn part)
+ *   arrows  false leaves the arrowheads out
+ *   marks   'tone' colours streaks and arrowheads like the tube's edge instead
+ *           of white: for a bare path over a LIGHT part, where white vanishes
+ *   unit    the path's units per world unit when `wrap` scales it (1 = world)
+ * States, as classes on the target: `is-flowing` shows the flow (small
+ * arrowheads along the tube, thin light streaks travelling inside it) and
+ * `is-active` puts an accent glow along the tube (this step is about it).
+ * Both can be set together. Flow marks keep a fine, readable size on screen
+ * at any zoom, so they never hide the drawing.
  */
-export function pipe(d, { tone = 'warm', to = 'cool', w = 3, fade = null, tube = true, layer = 1, unit = 1, wrap = (m) => m } = {}) {
+export function pipe(d, { tone = 'warm', to = 'cool', w = 3, fade = null, thin = false, tube = true, arrows = true, marks = 'light', layer = 1, unit = 1, wrap = (m) => m } = {}) {
   const id = fade ? `pg${++uid}` : '';
   const grad = fade ? `<defs>
       <linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${fade[0]}" y1="${fade[1]}" x2="${fade[2]}" y2="${fade[3]}">
         <stop offset="0" style="stop-color:var(--pipe-${tone})"/><stop offset="1" style="stop-color:var(--pipe-${to})"/></linearGradient></defs>` : '';
-  const tubes = !tube ? '' : fade
-    ? `<path class="pipe__cap" d="${d}" style="stroke-width:${w}px;stroke:url(#${id})"/>`
-    : `<path class="pipe__edge" d="${d}" style="stroke-width:${w}px"/>
-       <path class="pipe__body" d="${d}" style="stroke-width:${w * 0.68}px"/>
+  const ink = fade ? `;stroke:url(#${id})` : '';
+  const tubes = !tube ? '' : thin
+    ? `<path class="pipe__cap" d="${d}" style="stroke-width:${w}px${ink}"/>`
+    : `<path class="pipe__edge" d="${d}" style="stroke-width:${w}px${ink}"/>
+       ${fade ? `<path class="pipe__dim" d="${d}" style="stroke-width:${w}px"/>` : ''}
+       <path class="pipe__body" d="${d}" style="stroke-width:${w * 0.68}px${ink}"/>
        <path class="pipe__shine" d="${d}" style="stroke-width:${Math.max(0.3, w * 0.2)}px"/>`;
   let lastK = 0;
   return {
     layer, size: null,
-    cls: `pipe pipe--${tone}${fade ? ' pipe--cap' : ''}`,
-    markup: wrap(`<g style="--p-body:var(--pipe-${tone});--p-edge:var(--pipe-${tone}-edge,var(--pipe-${tone}))">${grad}${tubes}<path class="pipe__streak" d="${d}"/>${tube && !fade ? arrowsAlong(d, w, unit) : ''}</g>`),
+    cls: `pipe pipe--${tone}${thin ? ' pipe--cap' : ''}${marks === 'tone' ? ' pipe--toned' : ''}`,
+    markup: wrap(`<g style="--p-body:var(--pipe-${tone});--p-edge:var(--pipe-${tone}-edge,var(--pipe-${tone}))">${grad}<path class="pipe__glow" d="${d}"/>${tubes}<path class="pipe__streak" d="${d}"/>${arrows && !thin ? arrowsAlong(d, w, unit) : ''}</g>`),
     draw(actor) {
       const streak = actor.g.querySelector('.pipe__streak');
       const k = streak?.getScreenCTM?.()?.a || 1; // screen px per unit of this path
@@ -190,6 +209,7 @@ export function pipe(d, { tone = 'warm', to = 'cool', w = 3, fade = null, tube =
       actor.g.style.setProperty('--streak-w', `${(width / k).toFixed(3)}px`);
       actor.g.style.setProperty('--streak-len', `${(7 / k).toFixed(3)}px`);
       actor.g.style.setProperty('--streak-gap', `${(22 / k).toFixed(3)}px`);
+      actor.g.style.setProperty('--glow-w', `${(w + 14 / k).toFixed(3)}px`); // the tube plus 7 px each side
     },
   };
 }
@@ -204,25 +224,45 @@ function textWidth(text, font) {
 
 /**
  * A label beside the drawing: a dot on the part, a leader running sideways
- * (with an elbow to `dy`), and a pill starting `reach` units from the dot.
- * Place it with flat(x, y) of the point it names. Labels are drawn in world
- * units, so each camera stop needs its own `scale` (about the stop's width /
- * the stage's width in px): make one callout per stop.
+ * (with an elbow to `dy`), and a pill starting `reach` from the dot. Place it
+ * with flat(x, y) of the point it names.
+ * It keeps ONE SIZE ON SCREEN at every zoom: `reach` and `dy` are screen px,
+ * and one callout serves every camera stop. The camera makes room for it. The
+ * picture comes first: on a stage too narrow for the labels at full reach the
+ * leaders shorten (to 30% at most), and only then does the view zoom out.
  *   tone   '' dark, 'accent' (this step's subject), 'quiet' (context)
  */
-export function callout(text, { side = 'right', reach = 120, dy = 0, tone = '', scale = 1 } = {}) {
+export function callout(text, { side = 'right', reach = 120, dy = 0, tone = '' } = {}) {
   const s = side === 'left' ? -1 : 1;
-  const w = Math.max(48, textWidth(text, '600 14.5px') + 24) * scale;
-  const h = 30 * scale;
-  const knee = s * Math.min(18 * scale, reach * 0.3);
-  const x0 = s * reach, px = s > 0 ? x0 : x0 - w;
+  const w = Math.max(48, textWidth(text, '600 14.5px') + 24), h = 30, gap = 8;
+  const lead = (r) => `M0 0L${f(s * Math.min(18, reach * r * 0.3))} ${dy}L${f(s * reach * r)} ${dy}`;
+  const tag = (r) => `translate(${f(s * reach * r)} ${dy})`;
+  let lastR = 1;
   return {
     layer: 3, size: null,
+    // Room on screen around the point, for a leader `r` of its full reach.
+    hold(r = 1) {
+      const near = s * reach * r, far = near + s * w;
+      return [Math.min(0, near, far) - gap, Math.max(0, near, far) + gap, Math.min(0, dy - h / 2) - gap, Math.max(0, dy + h / 2) + gap];
+    },
     cls: `callout ${tone ? 'callout--' + tone : ''}`,
     markup: `
-      <path class="callout__lead" d="M0 0L${knee} ${dy}L${x0} ${dy}" style="stroke-width:${1.4 * scale}px"/>
-      <circle class="callout__dot" r="${3.4 * scale}" style="stroke-width:${1.4 * scale}px"/>
-      <rect class="callout__pill" x="${px}" y="${dy - h / 2}" width="${w}" height="${h}" rx="${10 * scale}" style="stroke-width:${scale}px"/>
-      <text class="t-callout" x="${px + w / 2}" y="${dy}" style="font-size:${14.5 * scale}px">${esc(text)}</text>`,
+      <path class="callout__lead" d="${lead(1)}"/>
+      <circle class="callout__dot" r="3.4"/>
+      <g class="callout__tag" transform="${tag(1)}">
+        <rect class="callout__pill" x="${s > 0 ? 0 : -w}" y="${-h / 2}" width="${w}" height="${h}" rx="10"/>
+        <text class="t-callout" x="${(s * w) / 2}" y="0">${esc(text)}</text>
+      </g>`,
+    // Drawn in screen px: undo the camera's zoom every frame it changes.
+    draw(actor, stage) {
+      const { x, y, z, s: pop } = actor.p;
+      const [sx, sy] = project(x, y, z);
+      actor.g.setAttribute('transform', `translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${(pop / stage.zoom()).toFixed(5)})`);
+      const r = stage.reach();
+      if (Math.abs(r - lastR) < 0.004) return;
+      lastR = r;
+      actor.g.querySelector('.callout__lead').setAttribute('d', lead(r));
+      actor.g.querySelector('.callout__tag').setAttribute('transform', tag(r));
+    },
   };
 }

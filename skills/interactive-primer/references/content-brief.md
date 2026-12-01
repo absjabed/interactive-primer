@@ -100,7 +100,7 @@ Observed in every reference lesson:
 - **Say what is simplified** where a careful reader would object.
 - Typographic characters: `−` for minus, `×` for times, `→` for "becomes", curly quotes.
 
-Length budget per walkthrough step: title ≤ 6 words, body ≤ 60 words, callout ≤ 30 words. Step labels ≤ 22 characters, because they appear on the Next button and under the rail dots. A lesson title of 15 characters or fewer keeps "Next lesson: <title>" on one line; up to 24 it wraps to a second line inside the same button, which is acceptable.
+Length budget per walkthrough step: title ≤ 6 words, body ≤ 60 words, callout ≤ 30 words. Step labels ≤ 18 characters: they appear on the Next button ("Next: <label>") and under the rail dots, and from about 20 the button wraps to two lines. A lesson title of 15 characters or fewer keeps "Next lesson: <title>" on one line; up to 24 it wraps to a second line inside the same button, which is acceptable.
 
 **One model, many views.** Put the lesson's numbers in a few named constants at the top of the lesson file and build tags, body text and table values from them. Numbers typed separately in three places will disagree after the first edit.
 
@@ -122,7 +122,7 @@ Copy, fill in, and hand over.
 
 ## Shape and stage
 - Lesson shape: walkthrough | playback | live bench | procedure film
-- Stage: 2.5D isometric SVG | 3D
+- Stage: 2.5D isometric SVG | flat drawing of a real thing (front, side or cut open) | 3D
 - Third view beside picture and words: pseudocode | facts | what-changed | schematic | maths | bytes | serial log | bill of materials
 
 ## Skin

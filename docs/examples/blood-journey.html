@@ -833,7 +833,9 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
         if (!wasVisible) continue;
         t = MOTION.leave;
       }
-      const to = { ...a.p, o: 1 };
+      // Unnamed properties keep where they were heading; opacity and scale go back to 1
+      // (a step re-shown during a pop-in must not freeze a label at 30% size).
+      const to = { ...a.p, ...(a.seg ? a.seg.to : null), o: 1, s: 1 };
       for (const k in t) if (!RESERVED.has(k)) to[k] = t[k];
       let from = { ...a.p };
       if (!wasVisible && to.o > 0) {

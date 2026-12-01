@@ -86,7 +86,7 @@
   --tag-line: transparent;
   --tag-text: var(--paper);
 
-  /* Front-view drawing (js/engine/draw.js): a real thing drawn realistically.
+  /* Flat drawing (js/engine/draw.js): a real thing drawn realistically.
      form = the subject's outline, see-through by default (raise --form-alpha
      for a solid thing); rim, light and shade paint its volume. */
   --form-fill: #cfd8e3; --form-alpha: 0.34; --form-line: #8794a4;
@@ -99,6 +99,7 @@
   --pipe-warm: #d8353c; --pipe-warm-edge: #9e1f26;
   --pipe-cool: #4a66d6; --pipe-cool-edge: #2a3f9c;
   --pipe-shine: rgba(255, 255, 255, 0.4);
+  --pipe-dim: rgba(0, 0, 0, 0.28); /* darkens the edge of a tube whose colour fades */
   --flow-streak: #ffffff;
   --flow-arrow: rgba(255, 255, 255, 0.92);
 
@@ -414,9 +415,14 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 :root[data-theme="dark"] .link__line { stroke: var(--ink-2); }
 :root[data-theme="dark"] #st-head path { fill: var(--ink-2); }
 
-/* ---------- Front-view drawing (js/engine/draw.js) ---------- */
+/* ---------- Flat drawing (js/engine/draw.js) ---------- */
 .stage.is-plate .floor { fill: none; } /* a drawing of a real thing stands on no floor pattern */
 .stage.is-plate::after { background: radial-gradient(ellipse at center, transparent 74%, var(--stage) 100%); } /* the drawing fills the stage: keep its corners clear */
+.stage.is-plate--clear::after { display: none; } /* createPlate({ vignette: false }): a solid, light subject up close */
+/* The panel is a column: label chip (narrow screens), picture, colour key. The
+   picture gets what is left, so nothing ever lies on top of it. */
+.stage.is-plate { display: flex; flex-direction: column; }
+.stage.is-plate .stage__host { position: relative; inset: auto; flex: 1; min-height: 0; height: auto; }
 .form__fill { fill: var(--form-fill); fill-opacity: var(--form-alpha); }
 .form__rim { fill: none; stroke: var(--form-rim); stroke-opacity: var(--form-rim-alpha); stroke-linejoin: round; }
 .form__light { fill: var(--form-light); fill-opacity: var(--form-light-alpha); }
@@ -434,6 +440,8 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .shape.is-active .shape__ring, .shape.is-found .shape__ring { opacity: 1; }
 .shape.is-found .shape__halo { opacity: 0.25; }
 .shape.no-fill .shape__fill { fill: none; }
+/* cls 'is-zone': an invisible region that shows only its accent ring, to light a group of parts. */
+.shape.is-zone .shape__fill, .shape.is-zone .shape__edge { fill: none; stroke: none; }
 
 /* A tube that carries a flow. Its flow marks are quiet on purpose: thin light
    streaks inside the tube and small arrowheads, so the drawing stays readable. */
@@ -441,17 +449,23 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .pipe__edge { stroke: var(--p-edge); }
 .pipe__body { stroke: var(--p-body); }
 .pipe__shine { stroke: var(--pipe-shine); }
-.pipe__cap { stroke-opacity: 0.9; }
+.pipe__cap { stroke: var(--p-body); stroke-opacity: 0.9; }
+.pipe__dim { stroke: var(--pipe-dim); }
+.pipe .pipe__glow { stroke: var(--accent); stroke-width: var(--glow-w, 12px); opacity: 0; transition: opacity 0.4s; }
+.pipe.is-active .pipe__glow { opacity: 0.36; }
+.pipe--toned { --flow-streak: var(--p-edge); --flow-arrow: var(--p-edge); }
+.pipe--toned .pipe__arrow { stroke: none; }
 .pipe { --streak-w: 1.6px; --streak-len: 7px; --streak-gap: 22px; --streak-time: 0.5s; } /* length, gap and width are re-set from the zoom by draw.js */
 .pipe .pipe__streak { stroke: var(--flow-streak); stroke-width: var(--streak-w); stroke-dasharray: var(--streak-len) var(--streak-gap); opacity: 0; transition: opacity 0.35s; }
 .pipe.is-flowing .pipe__streak { opacity: 0.95; animation: streak var(--streak-time) linear infinite; }
 .pipe .pipe__arrow { fill: var(--flow-arrow); stroke: var(--p-edge); stroke-width: 0.9px; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 0.35s; }
 .pipe.is-flowing .pipe__arrow { opacity: 1; }
 
-.callout__lead { fill: none; stroke: var(--tag-fill); stroke-linejoin: round; }
-.callout__dot { fill: var(--tag-fill); stroke: var(--stage); }
-.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); }
-.t-callout { font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
+/* Callouts are drawn in screen px (draw.js keeps them one size at any zoom). */
+.callout__lead { fill: none; stroke: var(--tag-fill); stroke-width: 1.4px; stroke-linejoin: round; }
+.callout__dot { fill: var(--tag-fill); stroke: var(--stage); stroke-width: 1.4px; }
+.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); stroke-width: 1px; }
+.t-callout { font-size: 14.5px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
 .callout--accent .callout__pill, .callout--accent .callout__dot { fill: var(--accent); }
 .callout--accent .callout__lead { stroke: var(--accent); }
 .callout--accent .t-callout { fill: var(--on-accent); }
@@ -462,12 +476,13 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 
 /* The step's label as a chip, for narrow stages where side labels do not fit (stage.say in draw.js). */
 .stage__say { display: none; }
-/* Colour key for the flows, bottom-left of the stage (lesson.legend). */
-.stage__legend { position: absolute; z-index: 2; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 12px; max-width: min(260px, calc(100% - 24px)); border-radius: 10px; background: color-mix(in oklab, var(--paper) 88%, transparent); border: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+/* Colour key for the flows: a strip under the picture (lesson.legend). */
+.stage__legend { position: relative; z-index: 2; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; padding: 8px 14px; background: var(--paper); border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+.stage:not(.is-plate) .stage__legend { position: absolute; inset: auto 0 0 0; } /* a key on an isometric stage lies over its foot */
 .stage__legend:empty { display: none; }
 .legend__item { display: inline-flex; align-items: center; gap: 6px; }
 .legend__dot { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--obj-ink); }
-.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; }
+.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; margin-left: auto; }
 
 /* ---------- Keyframes ---------- */
 @keyframes page-in { from { opacity: 0; transform: translateX(var(--slide, 24px)); } }
@@ -501,9 +516,10 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
   .workspace > *, .lesson > *, .rail > * { min-width: 0; }
   .steps__hint { display: none; }
   .callout { display: none; }
-  .stage__say:not(:empty) { display: block; position: absolute; z-index: 2; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
-  .stage__legend { left: 8px; bottom: 6px; max-width: calc(100% - 16px); gap: 3px 10px; padding: 5px 9px; font-size: 11px; }
-  .legend__note { font-size: 10.5px; }
+  .stage__say:not(:empty) { display: block; position: relative; z-index: 2; flex: none; align-self: flex-start; margin: 8px 8px 0; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
+  .lesson .stage.is-plate { height: clamp(300px, 54dvh, 560px); } /* the chip and the key take two rows: give the picture room */
+  .stage__legend { gap: 3px 10px; padding: 6px 10px; font-size: 11px; }
+  .legend__note { font-size: 10.5px; margin-left: 0; }
   .legend__dot { width: 9px; height: 9px; }
 }
 @media (max-width: 639px) {
@@ -820,6 +836,7 @@ const MOTION = {
 
 // `arc` (px) lifts z by arc·sin(πt) during a move, so a
 // solid hops over its neighbours instead of sliding through them (motion.md §4.6).
+const MIN_REACH = 0.3; // how far a callout's leader may shorten before the camera zooms out instead
 const RESERVED = new Set(['delay', 'dur', 'ease', 'enter', 'from', 'land', 'cls', 'text', 'arc']);
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -855,7 +872,7 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
   const layer = svg.querySelector('.actors');
   const actors = new Map();
   let raf = 0;
-  let cam = { x: -300, y: -200, w: 600, h: 400 };
+  let cam = { x: -300, y: -200, w: 600, h: 400, r: 1 };
   let camTween = null;
   let lastTargets = {};
   let labelScale = 1;
@@ -866,17 +883,22 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
    * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
    * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
    *                null = drawn in place, the camera ignores it (draw.js)
+   * @param hold    (reach) => [left, right, up, down] in SCREEN px around the
+   *                actor's point (signed offsets): room the camera keeps on
+   *                stage for a part that stays one size on screen at any zoom
+   *                (a callout). `reach` is 1, or less when the stage is too
+   *                narrow and leaders must shorten (stage.reach())
    * @param draw    optional (actor, stage) => void, called every frame while live
    *                (for links and anything that follows other actors)
    */
-  function add(id, { markup = '', cls = '', layer: z = 1, size = [40, 60], draw = null } = {}) {
+  function add(id, { markup = '', cls = '', layer: z = 1, size = [40, 60], hold = null, draw = null } = {}) {
     const g = document.createElementNS(NS, 'g');
     g.dataset.actor = id;
     g.setAttribute('class', `actor ${cls}`);
     g.innerHTML = markup;
     g.style.display = 'none';
     layer.appendChild(g);
-    actors.set(id, { id, g, cls, layer: z, size, draw, p: { x: 0, y: 0, z: 0, s: 1, o: 0 }, seg: null, fx: null, order: 0 });
+    actors.set(id, { id, g, cls, layer: z, size, hold, draw, p: { x: 0, y: 0, z: 0, s: 1, o: 0 }, seg: null, fx: null, order: 0 });
   }
 
   function set(targets, { animate = true } = {}) {
@@ -890,7 +912,10 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
         if (!wasVisible) continue;
         t = MOTION.leave;
       }
-      const to = { ...a.p, o: 1 };
+      // A property the target does not name keeps where it was HEADING (not the
+      // value it happens to have mid-tween), and opacity and scale go back to 1:
+      // a step re-shown during a pop-in must not freeze a label at 30% size.
+      const to = { ...a.p, ...(a.seg ? a.seg.to : null), o: 1, s: 1 };
       for (const k in t) if (!RESERVED.has(k)) to[k] = t[k];
       let from = { ...a.p };
       if (!wasVisible && to.o > 0) {
@@ -926,6 +951,13 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
 
   function tick(now) {
     let live = false;
+    if (camTween) { // camera first: draw hooks size themselves from this frame's zoom
+      const k = clamp((now - camTween.t0) / camTween.dur, 0, 1);
+      const e = EASE.inOut(k);
+      for (const key of ['x', 'y', 'w', 'h', 'r']) cam[key] = camTween.from[key] + (camTween.to[key] - camTween.from[key]) * e;
+      svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`);
+      if (k >= 1) camTween = null; else live = true;
+    }
     for (const a of actors.values()) {
       const s = a.seg;
       if (s) {
@@ -960,13 +992,6 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
       paint(a, sx, sy);
     }
     for (const a of actors.values()) if (a.draw && a.p.o > 0) a.draw(a, api);
-    if (camTween) {
-      const k = clamp((now - camTween.t0) / camTween.dur, 0, 1);
-      const e = EASE.inOut(k);
-      for (const key of ['x', 'y', 'w', 'h']) cam[key] = camTween.from[key] + (camTween.to[key] - camTween.from[key]) * e;
-      svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`);
-      if (k >= 1) camTween = null; else live = true;
-    }
     raf = live ? requestAnimationFrame(tick) : 0; // sleep when nothing moves
   }
 
@@ -1004,12 +1029,23 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
   // so a label coming or going does not make the whole picture breathe. When a
   // newcomer does not fit but the zoom would barely change, pan and keep the
   // zoom. A resize always refits.
+  // Actors with `hold` (callouts) keep one size on screen, so the room they
+  // need in world units depends on the zoom. The picture comes first: when the
+  // labels do not fit at the picture's own zoom, their leaders shorten (reach,
+  // down to MIN_REACH); only then does the camera zoom out. A label hidden by
+  // the stylesheet (narrow screens) takes no room.
   let framed = null;
   function frame(targets, instant, refit = false) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const held = [];
     for (const a of actors.values()) {
       const t = targets[a.id];
-      if (!t || t.o === 0 || a.draw || !a.size) continue;
+      if (!t || t.o === 0) continue;
+      if (a.hold) {
+        if (getComputedStyle(a.g).display !== 'none') held.push([project(t.x ?? 0, t.y ?? 0, t.z ?? 0), a.hold]);
+        continue;
+      }
+      if (a.draw || !a.size) continue;
       const [px, py] = project(t.x ?? 0, t.y ?? 0, t.z ?? 0);
       x0 = Math.min(x0, px - a.size[0]); x1 = Math.max(x1, px + a.size[0]);
       y0 = Math.min(y0, py - a.size[1]); y1 = Math.max(y1, py + 24);
@@ -1017,15 +1053,33 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     if (!isFinite(x0)) return;
     x0 -= pad.x; x1 += pad.x; y0 -= pad.top; y1 += pad.bottom;
     const hw = host.clientWidth || 800, hh = host.clientHeight || 500;
-    const aspect = hw / hh;
-    let w = Math.max(x1 - x0, hw / maxZoom), h = Math.max(y1 - y0, hh / maxZoom);
-    if (w / h < aspect) w = h * aspect; else h = w / aspect;
+    // Everything to keep on stage at zoom k (screen px per world unit) and leader reach r.
+    const box = (k, r) => {
+      const b = { x0, x1, y0, y1 };
+      for (const [[px, py], hold] of held) {
+        const [l, rt, u, d] = hold(r);
+        b.x0 = Math.min(b.x0, px + l / k); b.x1 = Math.max(b.x1, px + rt / k);
+        b.y0 = Math.min(b.y0, py + u / k); b.y1 = Math.max(b.y1, py + d / k);
+      }
+      return b;
+    };
+    const fits = (k, r) => { const b = box(k, r); return (b.x1 - b.x0) * k <= hw + 0.01 && (b.y1 - b.y0) * k <= hh + 0.01; };
+    const most = (lo, hi, ok) => { for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; } return lo; };
+    let k = Math.min(maxZoom, hw / (x1 - x0), hh / (y1 - y0)), r = 1;
+    if (held.length && !fits(k, 1)) {
+      const k0 = k;
+      if (fits(k0, MIN_REACH)) r = most(MIN_REACH, 1, (v) => fits(k0, v));
+      else { r = MIN_REACH; k = fits(k0 / 3, r) ? most(k0 / 3, k0, (v) => fits(v, r)) : k0 / 3; } // never below a third of the picture's own size
+    }
+    let w = hw / k, h = hh / k;
     if (!refit && framed && w <= framed.w && w >= framed.w * 0.88) {
       const e = 0.5; // tolerance: the same content must not count as "outside" by a rounding hair
-      if (x0 >= framed.x - e && x1 <= framed.x + framed.w + e && y0 >= framed.y - e && y1 <= framed.y + framed.h + e) return;
-      w = framed.w; h = framed.h;
+      const kf = hw / framed.w, b = box(kf, framed.r);
+      if (b.x0 >= framed.x - e && b.x1 <= framed.x + framed.w + e && b.y0 >= framed.y - e && b.y1 <= framed.y + framed.h + e) return;
+      if (fits(kf, framed.r)) { w = framed.w; h = framed.h; k = kf; r = framed.r; }
     }
-    const to = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h };
+    const b = box(k, r);
+    const to = { x: (b.x0 + b.x1) / 2 - w / 2, y: (b.y0 + b.y1) / 2 - h / 2, w, h, r };
     framed = to;
     if (instant) { cam = to; camTween = null; svg.setAttribute('viewBox', `${cam.x} ${cam.y} ${cam.w} ${cam.h}`); }
     else camTween = { from: { ...cam }, to, t0: performance.now(), dur: MOTION.camera };
@@ -1043,6 +1097,8 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     add, set,
     get: (id) => actors.get(id),
     has: (id) => actors.has(id),
+    zoom: () => (host.clientWidth || 800) / cam.w, // screen px per world unit, now
+    reach: () => cam.r,                            // 1, or less while leaders are shortened to fit
     svg,
     destroy() { cancelAnimationFrame(raf); raf = 0; ro.disconnect(); host.innerHTML = ''; actors.clear(); },
   };

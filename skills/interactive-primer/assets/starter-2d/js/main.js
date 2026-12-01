@@ -75,11 +75,12 @@ async function open(id, step = 0) {
   $('.rail').replaceChildren(...state.cards.map((c) => c.el));
   for (const el of [$('.steps'), ...$('.rail').children]) { el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh'); }
 
-  // Optional colour key over the stage: lesson.legend = { items: [{ tone, text }], note }.
-  // `tone` is a pipe tone (draw.js), so the dot is the colour of that flow.
+  // Optional colour key under the picture: lesson.legend = { items: [{ tone, text }], note }.
+  // `tone` is a pipe tone (draw.js), so the dot is the colour of that flow. For
+  // a mark that is not a pipe, give `swatch`: the name of a colour token ('--heat').
   const key = lesson.legend;
   $('.stage__legend').innerHTML = key
-    ? key.items.map((it) => `<span class="legend__item"><i class="legend__dot" style="background:var(--pipe-${it.tone})"></i>${it.text}</span>`).join('') + (key.note ? `<span class="legend__note">${key.note}</span>` : '')
+    ? key.items.map((it) => `<span class="legend__item"><i class="legend__dot" style="background:var(${it.swatch || `--pipe-${it.tone}`})"></i>${it.text}</span>`).join('') + (key.note ? `<span class="legend__note">${key.note}</span>` : '')
     : '';
 
   state.scene = lesson.createScene($('.stage__host'));

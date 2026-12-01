@@ -38,7 +38,7 @@ Read `references/design-approach.md`.
 | Decide | Options |
 |---|---|
 | Lesson shape | **walkthrough** (press Next), **playback** (timed events), **live bench** (change values), **procedure film** (stages of actions) |
-| Stage | **2.5D isometric SVG** for abstract things; **a flat front-view drawing** (same 2D starter) for a real thing you step through; **3D** only when real shape and spatial relation are the lesson |
+| Stage | **2.5D isometric SVG** for abstract things; **a flat drawing** (same 2D starter: from the front, from the side or cut open) for a real thing you step through; **3D** only when real shape and spatial relation are the lesson |
 | Third view | pseudocode, facts table, what-changed, formula with live numbers, schematic, log. For a non-technical audience use a table or a formula in words, never code |
 | Skin | the user's brand, or a style family from the "Reusable style names" table at the end of `references/pattern.md` §1.4. Closest presets: paper & coral = `data-skin="ember"` (2D), blueprint = `data-skin="blueprint"` (2D), warm parchment = `data-skin="field"` (2D), workbench = the 3D starter's own tokens |
 
@@ -47,7 +47,7 @@ Read `references/design-approach.md`.
 | The subject is about | Picture | Build |
 |---|---|---|
 | things that pass something between abstract parties (requests between servers, orders between departments, money between accounts, approvals) | labelled blocks joined by arrows, dots travelling along the arrows | 2D walkthrough, declarative diagram |
-| anything with a real, recognisable form, or a flow through one (blood through the body, water through a plant or a house, air through an engine, people through a building, how an eye or a volcano works) | a realistic drawing of that form, with any flow travelling along its real routes (vessels, pipes, corridors); the view zooms in for detail | 2D walkthrough as a front-view drawing (`js/engine/draw.js`: measured outline, painted form, pipes on real routes, camera stops), or 3D when turning it helps |
+| anything with a real, recognisable form, or a flow through one (blood through the body, water through a plant or a house, air through an engine, people through a building, how an eye or a volcano works) | a realistic drawing of that form, with any flow travelling along its real routes (vessels, pipes, corridors); the view zooms in for detail | 2D walkthrough as a flat drawing (`js/engine/draw.js`: measured outline, painted form, pipes on real routes, labels, camera stops), or 3D when turning it helps |
 | items being ordered, searched, stacked, grouped or counted | a row, stack, tree or grid of blocks on a platform, one lifted and tinted | 2D walkthrough, scene builder |
 | an object whose shape or position is the explanation, with values to change | a 3D model on a workbench with labels and controls | 3D live bench |
 | a physical job done in stages (assemble, wire, tie, repair) | a 3D model built up stage by stage | 3D procedure |
@@ -67,7 +67,7 @@ Read `references/design-approach.md`.
 
 **Check the likeness.** Screenshot the drawn subject and compare it critically with the references, or with a typical textbook figure of it: proportions, positions, left and right, what connects to what. Zoom in on hands, faces, joints and the ends of things, where a drawing most easily turns toy-like. Redraw what looks schematic, toy-like or odd before writing the lesson around it, and expect to do this more than once.
 
-The 2D starter has the parts for this in `js/engine/draw.js`: a smooth curve through measured points, a painted outline, inner regions, tubes with quiet flow marks, side labels and camera stops. `references/stage-2d.md` §6 "Front-view drawing" shows how they fit together. They give the technique, not the likeness: the measuring, the named routes and the checking are still yours.
+The 2D starter has the parts for this in `js/engine/draw.js`: a smooth curve through measured points, a painted outline, inner regions, tubes with quiet flow marks, side labels that keep their size and camera stops that make room for them. `references/stage-2d.md` §6 "Flat drawing of a real thing" shows how they fit together, and how to choose the view (front, side or cut open). They give the technique, not the likeness: the measuring, the named routes and the checking are still yours.
 
 Say it in one plain sentence ("I'll draw this as boxes and arrows with requests moving between them, and you step through it with Next"). Do not use the internal names (walkthrough, bench, declarative diagram, or the names of the reference sites) in anything the user reads: questions, plans, reports.
 
@@ -81,7 +81,7 @@ Copy one of the bundled templates into the project and get it running before cha
 
 | Starter | For | Engine reference |
 |---|---|---|
-| `assets/starter-2d/` | walkthrough lessons on an isometric SVG stage, or on a front-view drawing of a real thing (`js/engine/draw.js`); light and dark themes; three-column shell with step rail. Playback (timed events with play / pause) is not built in: build it from the recipe in the reference, or treat each message as its own walkthrough step | `references/stage-2d.md` |
+| `assets/starter-2d/` | walkthrough lessons on an isometric SVG stage, or on a flat drawing of a real thing (`js/engine/draw.js`); light and dark themes; three-column shell with step rail. Playback (timed events with play / pause) is not built in: build it from the recipe in the reference, or treat each message as its own walkthrough step | `references/stage-2d.md` |
 | `assets/starter-3d/` | live-bench or procedure lessons on an outlined three.js stage; tabs, controls, callouts, lesson strip | `references/stage-3d.md` |
 | `assets/starter-2d/deck.html` | presentations: the same 2D engine in a full-window slide frame with overview, speaker notes, clicker keys and a print handout. It lives in the 2D starter and shares its engine | `references/deck.md` |
 
@@ -146,7 +146,7 @@ Do not hand over without running it.
 - A narrow window: under 900 px the picture stays on screen while text and controls scroll (both starters do this). For a presentation, a phone check only needs no sideways scroll and nothing broken: it is made for a big screen.
 - With reduced motion on, the scene still reaches the right state.
 
-The engine references list selectors and a console handle for checking these by script. If the browser pane or tab is hidden, animations are throttled and screenshots catch them mid-flight; use a foreground or headless browser for timing-sensitive checks, and wait for the final state (poll the value you are checking) rather than a fixed delay: a covered window slows animation and fixed waits then fail.
+The engine references list selectors and a console handle for checking these by script. If the browser pane or tab is hidden, animations are throttled and screenshots catch them mid-flight; use a foreground or headless browser for timing-sensitive checks (in Playwright, `await page.bringToFront()` first), and wait for the final state (poll the value you are checking) rather than a fixed delay: a covered window slows animation and fixed waits then fail.
 
 Fix what you find, then report what you built, what you assumed, and anything left out. Write the report for someone who has never seen this skill: describe what is on screen, not which starter or engine produced it.
 
