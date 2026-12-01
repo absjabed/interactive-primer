@@ -64,6 +64,22 @@
   --tag-line: transparent;
   --tag-text: var(--paper);
 
+  /* Front-view drawing (js/engine/draw.js): a real thing drawn realistically.
+     form = the subject's outline, see-through by default (raise --form-alpha
+     for a solid thing); rim, light and shade paint its volume. */
+  --form-fill: #cfd8e3; --form-alpha: 0.34; --form-line: #8794a4;
+  --form-rim: #8a9bb2; --form-rim-alpha: 0.085;
+  --form-light: #ffffff; --form-light-alpha: 0.62;
+  --form-shade: #5b6f8e; --form-shade-alpha: 0.34;
+  /* Pipes: one pair per kind of flow, named by tone (--pipe-<tone> and
+     --pipe-<tone>-edge). Add a pair for every tone a lesson uses. Keep these
+     hues away from the accent: only the accent may mean "look here". */
+  --pipe-warm: #d8353c; --pipe-warm-edge: #9e1f26;
+  --pipe-cool: #4a66d6; --pipe-cool-edge: #2a3f9c;
+  --pipe-shine: rgba(255, 255, 255, 0.4);
+  --flow-streak: #ffffff;
+  --flow-arrow: rgba(255, 255, 255, 0.92);
+
   /* Role colours for nodes (top / side). Six are defined; use at most four in
      one scene, and keep a role's colour the same in every lesson. Tone f is a
      neutral: it looks close to the greyed-out state, so do not use both. Skip
@@ -127,6 +143,12 @@
   --tag-fill: #1d1e23;
   --tag-line: #868990;
   --tag-text: #f1efe9;
+  --form-fill: #7f98b8; --form-alpha: 0.1; --form-line: #5d7aa3;
+  --form-rim: #8fb0dc; --form-rim-alpha: 0.055;
+  --form-light: #b9d2ff; --form-light-alpha: 0.12;
+  --form-shade: #02060f; --form-shade-alpha: 0.5;
+  --pipe-warm: #ff3d4a; --pipe-warm-edge: #b3202b;
+  --pipe-cool: #3f8cff; --pipe-cool-edge: #1f56b8;
   --shadow-card: 0 1px 0 #ffffff09 inset, 0 10px 24px -14px #000000b3;
   --shadow-ctl: 0 1px 0 #ffffff0d inset, 0 1px 2px #0006;
   --shadow-pop: 0 0 0 1px #00000080, 0 30px 70px -20px #000000d9;

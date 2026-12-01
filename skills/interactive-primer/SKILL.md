@@ -38,7 +38,7 @@ Read `references/design-approach.md`.
 | Decide | Options |
 |---|---|
 | Lesson shape | **walkthrough** (press Next), **playback** (timed events), **live bench** (change values), **procedure film** (stages of actions) |
-| Stage | **2.5D isometric SVG** for abstract things; **3D** only when real shape and spatial relation are the lesson |
+| Stage | **2.5D isometric SVG** for abstract things; **a flat front-view drawing** (same 2D starter) for a real thing you step through; **3D** only when real shape and spatial relation are the lesson |
 | Third view | pseudocode, facts table, what-changed, formula with live numbers, schematic, log. For a non-technical audience use a table or a formula in words, never code |
 | Skin | the user's brand, or a style family from the "Reusable style names" table at the end of `references/pattern.md` §1.4. Closest presets: paper & coral = `data-skin="ember"` (2D), blueprint = `data-skin="blueprint"` (2D), warm parchment = `data-skin="field"` (2D), workbench = the 3D starter's own tokens |
 
@@ -47,7 +47,7 @@ Read `references/design-approach.md`.
 | The subject is about | Picture | Build |
 |---|---|---|
 | things that pass something between abstract parties (requests between servers, orders between departments, money between accounts, approvals) | labelled blocks joined by arrows, dots travelling along the arrows | 2D walkthrough, declarative diagram |
-| anything with a real, recognisable form, or a flow through one (blood through the body, water through a plant or a house, air through an engine, people through a building, how an eye or a volcano works) | a realistic drawing of that form, with any flow travelling along its real routes (vessels, pipes, corridors); the view zooms in for detail | 2D walkthrough with custom-drawn parts and curved paths, or 3D when turning it helps |
+| anything with a real, recognisable form, or a flow through one (blood through the body, water through a plant or a house, air through an engine, people through a building, how an eye or a volcano works) | a realistic drawing of that form, with any flow travelling along its real routes (vessels, pipes, corridors); the view zooms in for detail | 2D walkthrough as a front-view drawing (`js/engine/draw.js`: measured outline, painted form, pipes on real routes, camera stops), or 3D when turning it helps |
 | items being ordered, searched, stacked, grouped or counted | a row, stack, tree or grid of blocks on a platform, one lifted and tinted | 2D walkthrough, scene builder |
 | an object whose shape or position is the explanation, with values to change | a 3D model on a workbench with labels and controls | 3D live bench |
 | a physical job done in stages (assemble, wire, tie, repair) | a 3D model built up stage by stage | 3D procedure |
@@ -65,7 +65,9 @@ Read `references/design-approach.md`.
 - **Inner structure by name.** Vessels, pipes, wiring, bones, gears: draw each named part on its real route, with its real branches, in the right order and on the right side. Name them in the code. Then check the list against a reliable source before you call the drawing accurate, and say in your report what you checked and what you left out.
 - **Quiet flow.** On a realistic drawing, show movement with thin streaks inside the path and small arrowheads for direction. The large beads belong to box-and-arrow diagrams; on a body or a machine they hide the drawing.
 
-**Check the likeness.** Screenshot the drawn subject and compare it critically with the references, or with a typical textbook figure of it: proportions, positions, left and right, what connects to what. Zoom in on hands, faces, joints and the ends of things, where a drawing most easily turns toy-like. Redraw what looks schematic, toy-like or odd before writing the lesson around it, and expect to do this more than once. The engine references show how to add custom parts and paths.
+**Check the likeness.** Screenshot the drawn subject and compare it critically with the references, or with a typical textbook figure of it: proportions, positions, left and right, what connects to what. Zoom in on hands, faces, joints and the ends of things, where a drawing most easily turns toy-like. Redraw what looks schematic, toy-like or odd before writing the lesson around it, and expect to do this more than once.
+
+The 2D starter has the parts for this in `js/engine/draw.js`: a smooth curve through measured points, a painted outline, inner regions, tubes with quiet flow marks, side labels and camera stops. `references/stage-2d.md` §6 "Front-view drawing" shows how they fit together. They give the technique, not the likeness: the measuring, the named routes and the checking are still yours.
 
 Say it in one plain sentence ("I'll draw this as boxes and arrows with requests moving between them, and you step through it with Next"). Do not use the internal names (walkthrough, bench, declarative diagram, or the names of the reference sites) in anything the user reads: questions, plans, reports.
 
@@ -79,7 +81,7 @@ Copy one of the bundled templates into the project and get it running before cha
 
 | Starter | For | Engine reference |
 |---|---|---|
-| `assets/starter-2d/` | walkthrough lessons on an isometric SVG stage; light and dark themes; three-column shell with step rail. Playback (timed events with play / pause) is not built in: build it from the recipe in the reference, or treat each message as its own walkthrough step | `references/stage-2d.md` |
+| `assets/starter-2d/` | walkthrough lessons on an isometric SVG stage, or on a front-view drawing of a real thing (`js/engine/draw.js`); light and dark themes; three-column shell with step rail. Playback (timed events with play / pause) is not built in: build it from the recipe in the reference, or treat each message as its own walkthrough step | `references/stage-2d.md` |
 | `assets/starter-3d/` | live-bench or procedure lessons on an outlined three.js stage; tabs, controls, callouts, lesson strip | `references/stage-3d.md` |
 | `assets/starter-2d/deck.html` | presentations: the same 2D engine in a full-window slide frame with overview, speaker notes, clicker keys and a print handout. It lives in the 2D starter and shares its engine | `references/deck.md` |
 
@@ -119,7 +121,7 @@ Make **one lesson complete** before starting a second: every region of the shell
 
 Add the parts your subject needs, following the engine reference: in 2D, functions that return SVG markup built from `prism()` and token-backed classes; in 3D, functions that return a `Group` built from primitives in real units. Colour comes from tokens or a small named palette, never from scattered hex values.
 
-Make every solid soft, because rounded chrome around sharp objects looks like two products. In 2D, draw actors with `pillow()` (every outline corner rounded, no inner edge lines, a highlight along the top's front edge) and countable units with `prism()` and an `r`. In 3D, build from `plate`, `raised`, `profile`, `rbox` and `rcyl`, which round the outline and bevel the edges; raw boxes and cylinders give uneven ink lines and a CAD look. Keep a hard edge only where sharpness is the point. For node-and-link subjects in 2D, use the declarative diagram scene and write no scene code at all.
+Make every solid soft, because rounded chrome around sharp objects looks like two products. In 2D, draw actors with `pillow()` (every outline corner rounded, no inner edge lines, a highlight along the top's front edge) and countable units with `prism()` and an `r`. In 3D, build from `plate`, `raised`, `profile`, `rbox` and `rcyl`, which round the outline and bevel the edges; raw boxes and cylinders give uneven ink lines and a CAD look. Keep a hard edge only where sharpness is the point. For node-and-link subjects in 2D, use the declarative diagram scene and write no scene code at all. None of this rounding applies to a realistic drawing of a real thing: there the outline follows the thing itself (previous section).
 
 ### 7. Write the lessons
 

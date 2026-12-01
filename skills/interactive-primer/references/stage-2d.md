@@ -1,6 +1,6 @@
-# Stage 2D: the isometric SVG engine (`assets/starter-2d`)
+# Stage 2D: the SVG engine (`assets/starter-2d`)
 
-API and recipes for the 2.5D starter. Read this before writing a scene builder or a new part.
+API and recipes for the 2D starter: the isometric (2.5D) stage for abstract subjects, and the front-view drawing parts for real things. Read this before writing a scene builder or a new part.
 
 ## Contents
 1. File map
@@ -8,7 +8,7 @@ API and recipes for the 2.5D starter. Read this before writing a scene builder o
 3. Stage API
 4. Targets and motion presets
 5. Parts
-6. Two ways to write a scene
+6. Three ways to write a scene (diagram, scene builder, front-view drawing)
 7. Lesson module contract
 8. Cards
 9. Recipes
@@ -29,6 +29,7 @@ starter-2d/
   js/engine/iso.js      projection, prism(), pillow(), roundPath(), faceMatrix, floorTile
   js/engine/stage.js    createStage: actors, tweens, depth sort, camera
   js/engine/parts.js    block, slab, node, tag, link
+  js/engine/draw.js     front-view drawing of a real thing: createPlate, through, form, shape, pipe, callout, view
   js/engine/diagram.js  createDiagramScene: declarative nodes + links
   js/lessons/*.js       one module per lesson
   deck.html, css/deck.css, js/deck/*   presentation mode on the same engine: see deck.md
@@ -62,7 +63,7 @@ stage.destroy()
 
 - `label` becomes the SVG's `aria-label`. Write one sentence describing the scene.
 - `layer`: 0 ground (slabs, floor links), 1 solids, 2 floating links, 3 labels. Anything that sits ON a slab (cells, markers, slots) goes on layer 1: on layer 0 the depth sort would draw part of it behind the slab.
-- `size`: `[halfWidth, heightAbove]` in px, used only for camera framing.
+- `size`: `[halfWidth, heightAbove]` in px, used only for camera framing. `size: null` means drawn in place: the camera ignores it (§6, front-view drawing).
 - `draw(actor, stage)`: for actors with no position of their own (links). Called every frame while anything is live.
 - Labels (layer 3) are enlarged automatically on narrow stages, up to 1.8×.
 
@@ -104,7 +105,7 @@ To add a part: write a function that returns SVG markup around the local origin 
 
 The soft-solid layer order, as in `node`: shadow, silhouette in the side colour, `url(#st-shade)` over it (darkens towards the floor), a 7% shade on the right face, top face, `url(#st-sheen)` over the top, the `rim` highlight line shifted down 1.5 px, one ink outline, then the accent ring and the label. The sheen and shade gradients are white and brown at low opacity, so they work on any role colour and in both themes. Leave out inner ink lines: the highlight separates top from side.
 
-## 6. Two ways to write a scene
+## 6. Three ways to write a scene
 
 **Declarative diagram** (no scene code). Use for node-and-link subjects.
 
@@ -160,6 +161,61 @@ function myScene(host) {
 
 Keep `state` tiny and semantic (`{ lo, hi, mid, found }`), not coordinates. See `js/lessons/binary-search.js`.
 
+**Front-view drawing** (a real thing, drawn realistically). Use when the subject has a real form: a body, an organ, a plant, a machine, a building. The parts are in `js/engine/draw.js`. Nothing stands on the isometric floor: every part is written in plain screen coordinates (x right, y down, any unit you choose) and sits at the origin, and the camera moves between stops on that one drawing.
+
+```js
+import { createPlate, through, mirror, form, shape, pipe, callout, view, flat } from '../engine/draw.js';
+import { MOTION } from '../engine/stage.js';
+
+// 1. Measure. Landmarks of the real thing as numbers, one side only.
+const HALF = [[0, -690], [31, -656], [72, -560], /* … */ [0, -327]];
+const OUTLINE = through([...HALF, ...mirror(HALF).reverse()], { closed: true });
+
+function myScene(host, steps) {
+  const stage = createPlate(host, { label: '…', pad: { x: 8, top: 8, bottom: 8 }, maxZoom: 3.2 });
+  stage.add('view:whole', view(356, 690));            // camera stops: half width, height above the point
+  stage.add('view:chest', view(146, 170));
+  stage.add('body', form(OUTLINE, { detail, light, groove, shadow }));
+  stage.add('lungs', shape({ cls: 'lung', d: LUNGS, layer: 0.5 }));
+  stage.add('aorta', pipe(AORTA, { tone: 'warm', w: 6 }));   // path drawn the way the flow goes
+  stage.add('whole:lungs', callout('Lungs', { side: 'left', reach: 150 }));
+  function show(state, { animate = true } = {}) {
+    const here = { x: 0, y: 0, z: 0 };                 // everything drawn in place
+    stage.set({
+      [`view:${state.stop}`]: state.stop === 'whole' ? flat(0, -14) : flat(0, -430),   // bottom centre of the stop
+      body: here,
+      lungs: { ...here, cls: state.lit === 'lungs' ? 'is-active' : '' },
+      aorta: { ...here, cls: state.flow.includes('aorta') ? 'is-flowing' : '' },
+      'whole:lungs': { ...flat(-50, -510), ...MOTION.popIn, delay: 380 },             // the point it names
+    }, { animate });
+    stage.say(state.say);                               // the step's label, shown as a chip on phones
+  }
+  return { show, destroy: stage.destroy };
+}
+```
+
+| Part | Signature | Notes |
+|---|---|---|
+| `createPlate` | `createPlate(host, { label, pad, maxZoom })` | `createStage` for a drawing: no floor grid, corners kept clear, and `stage.say(text)`. Use small `pad` and a `maxZoom` of 3 or more so the camera can go in close |
+| `through` | `through(points, { closed })` | a smooth curve through measured points, with no overshoot. `[x, y, 1]` is a sharp corner. `mirror(points)` gives the other side of the centre line x = 0 |
+| `form` | `form(d, { detail, light, groove, shadow, scale })` | the subject's outline with volume: soft shade inside the edge, `light` (closed paths over what bulges), `groove` (open paths between bulges), `shadow` (closed paths where shade pools), all blurred and clipped; `detail` is crisp surface lines. Tuned for a drawing about 700 units tall: pass `scale` = height / 700 otherwise. See-through by default; set `--form-alpha` to 1 for a solid thing |
+| `shape` | `shape({ d, cls, detail, layer, extra, wrap })` | an inner region (organ, tank, room). Give it your own class and set `--shape-fill` / `--shape-line` for that class in the stylesheet. States: `is-active` (accent ring), `is-found` (ring and halo) |
+| `pipe` | `pipe(d, { tone, w, fade, to, tube, layer, unit, wrap })` | a shaded tube along any path: vessel, pipe, duct, wire. `tone` picks the tokens `--pipe-<tone>` and `--pipe-<tone>-edge` (`warm` and `cool` exist; add a pair per kind of flow). `cls: 'is-flowing'` shows thin streaks moving inside the tube and small arrowheads. `fade: [x1, y1, x2, y2]` shades a thin tube from `tone` to `to`. `tube: false` draws only the flow marks, for a path inside a drawn part |
+| `callout` | `callout(text, { side, reach, dy, tone, scale })` | side label with a leader; placed with `flat(x, y)` of the point it names. `tone`: `''`, `'accent'`, `'quiet'` |
+| `view` | `view(halfWidth, heightAbove)` | an invisible box the camera frames. Include exactly one in each step's targets, placed with `flat(x, y)` at its bottom centre |
+| `local` | `local(markup, { at, scale })` | places markup drawn at another scale (a detail drawn larger than life); pass it as `wrap`, and give pipes inside it `unit: 1 / scale` |
+
+Rules for a drawing:
+
+- **Layers order the drawing, not depth.** Everything is at the origin, so use fractional layers: outline 0, inner regions 0.5, pipes 1, an enlarged detail 2, labels 3.
+- **`size: null` parts do not move the camera.** `form`, `shape`, `pipe` and `callout` are ignored by the framing; only `view` stops are framed. A custom actor drawn in place needs `size: null` too.
+- **One callout per camera stop.** Labels are drawn in world units, so a label made for the whole view is huge when zoomed in. Give each stop its own callouts with `scale` about the stop's width in units divided by the stage's width in px, and name them `<stop>:<part>`.
+- **One accent label per step**, on the lit part; other labels use `tone: 'quiet'`. Below 900 px all callouts are hidden and `stage.say()` shows the step's label instead.
+- **Flow is quiet.** Streaks and arrowheads are sized from the zoom so they never hide the drawing. Do not put the large link beads on a realistic drawing.
+- **A colour key:** `legend: { items: [{ tone: 'warm', text: 'Oxygen-rich blood' }, …], note }` on the lesson draws one dot per pipe tone at the bottom-left of the stage. Say there what is not to scale.
+- **Your own colours** (organs, materials) go in `tokens.css` as tokens, with a dark-theme value for each, and reach the markup through classes.
+- The gallery's "Blood's Journey" lesson is built this way; its figure outline alone is about 200 lines of measured points. Expect the drawing, not the code, to take the time.
+
 ## 7. Lesson module contract
 
 ```js
@@ -169,6 +225,7 @@ export default {
   cards: [StepCard, CodeCard('Pseudocode'), FactsCard('The work')],
   code: `plain indented pseudocode`,          // only if CodeCard is used
   steps: [{ label, kind, title?, body: [html…], note?: { title, text }, state, facts?, lines? }],
+  legend?: { items: [{ tone, text }], note? },   // colour key over the stage, for pipe tones (§6)
 };
 ```
 
@@ -202,7 +259,7 @@ A card factory is `(lesson, ctx) => ({ el, update(stepIndex, direction) })`. `ct
 
 ## 10. Checking a build
 
-`window.__primer` exposes `{ state, go(i), next(), back() }`. Useful selectors: `.actor[data-actor="<id>"]` (one group per actor; inline `opacity` and `display` tell you if it is visible), state classes `is-active`, `is-found`, `is-out`, `is-flowing`, `link--dashed`, accent tags `.tag--accent`, the camera as the `viewBox` of `svg.scene`, the current text as `.step-card__page.is-current`, table values as `.facts dd`.
+`window.__primer` exposes `{ state, go(i), next(), back() }`. Useful selectors: `.actor[data-actor="<id>"]` (one group per actor; inline `opacity` and `display` tell you if it is visible), state classes `is-active`, `is-found`, `is-out`, `is-flowing`, `link--dashed`, accent tags `.tag--accent`, in a front-view drawing `.shape.is-active`, `.pipe.is-flowing` and `.callout--accent`, the camera as the `viewBox` of `svg.scene`, the current text as `.step-card__page.is-current`, table values as `.facts dd`.
 
 Visible actors: `[...document.querySelectorAll('.actor')].filter(a => a.style.display !== 'none' && +a.style.opacity > 0.5).map(a => a.dataset.actor)`.
 
@@ -218,5 +275,7 @@ A scripted pass that catches most mistakes: for each step, press `→`, wait abo
 - `python -m http.server` caches modules; use `scripts/serve.py`.
 - Text widths for tags are measured with canvas at creation; create tags after fonts are available or accept a few px of slack.
 - Do not animate SVG transforms with CSS; the engine owns `transform` on actors.
+- In a front-view drawing the first actor is an empty camera stop, so a script that waits for `.actor` to be visible never returns: wait for it to be attached, or for `.form`.
+- A pipe's arrowheads are placed when the pipe is created, along the path as written. A path drawn against the flow gives arrows pointing the wrong way: reverse the path, not the animation.
 - Do not set `data-theme` directly from new code: go through `switchTheme()`, or the change will be an abrupt flip.
 - A screenshot taken within 0.6 s of a theme switch shows the reveal half-way. Wait a second before judging colours.

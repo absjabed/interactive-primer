@@ -28,7 +28,7 @@ app.innerHTML = `
     </aside>
     <main class="card lesson">
       <header class="lesson__head"><div><h1></h1><p></p></div><div class="lesson__trail"><b data-chapter></b><div class="eyebrow" data-nth></div></div></header>
-      <section class="panel stage" aria-label="Diagram"><div class="stage__host"></div></section>
+      <section class="panel stage" aria-label="Diagram"><div class="stage__host"></div><div class="stage__legend"></div></section>
       <section class="panel steps" aria-label="Steps in this lesson">
         <div class="steps__head"><span class="eyebrow">In this lesson</span><span class="eyebrow"><span class="steps__hint"><kbd>←</kbd> <kbd>→</kbd> to step · </span><span data-step-count></span></span></div>
         <div class="steps__list"></div>
@@ -74,6 +74,13 @@ async function open(id, step = 0) {
   state.cards = lesson.cards.map((make) => make(lesson, ctx));
   $('.rail').replaceChildren(...state.cards.map((c) => c.el));
   for (const el of [$('.steps'), ...$('.rail').children]) { el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh'); }
+
+  // Optional colour key over the stage: lesson.legend = { items: [{ tone, text }], note }.
+  // `tone` is a pipe tone (draw.js), so the dot is the colour of that flow.
+  const key = lesson.legend;
+  $('.stage__legend').innerHTML = key
+    ? key.items.map((it) => `<span class="legend__item"><i class="legend__dot" style="background:var(--pipe-${it.tone})"></i>${it.text}</span>`).join('') + (key.note ? `<span class="legend__note">${key.note}</span>` : '')
+    : '';
 
   state.scene = lesson.createScene($('.stage__host'));
   state.index = -1;

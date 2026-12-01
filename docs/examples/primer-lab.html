@@ -86,6 +86,22 @@
   --tag-line: transparent;
   --tag-text: var(--paper);
 
+  /* Front-view drawing (js/engine/draw.js): a real thing drawn realistically.
+     form = the subject's outline, see-through by default (raise --form-alpha
+     for a solid thing); rim, light and shade paint its volume. */
+  --form-fill: #cfd8e3; --form-alpha: 0.34; --form-line: #8794a4;
+  --form-rim: #8a9bb2; --form-rim-alpha: 0.085;
+  --form-light: #ffffff; --form-light-alpha: 0.62;
+  --form-shade: #5b6f8e; --form-shade-alpha: 0.34;
+  /* Pipes: one pair per kind of flow, named by tone (--pipe-<tone> and
+     --pipe-<tone>-edge). Add a pair for every tone a lesson uses. Keep these
+     hues away from the accent: only the accent may mean "look here". */
+  --pipe-warm: #d8353c; --pipe-warm-edge: #9e1f26;
+  --pipe-cool: #4a66d6; --pipe-cool-edge: #2a3f9c;
+  --pipe-shine: rgba(255, 255, 255, 0.4);
+  --flow-streak: #ffffff;
+  --flow-arrow: rgba(255, 255, 255, 0.92);
+
   /* Role colours for nodes (top / side). Six are defined; use at most four in
      one scene, and keep a role's colour the same in every lesson. Tone f is a
      neutral: it looks close to the greyed-out state, so do not use both. Skip
@@ -149,6 +165,12 @@
   --tag-fill: #1d1e23;
   --tag-line: #868990;
   --tag-text: #f1efe9;
+  --form-fill: #7f98b8; --form-alpha: 0.1; --form-line: #5d7aa3;
+  --form-rim: #8fb0dc; --form-rim-alpha: 0.055;
+  --form-light: #b9d2ff; --form-light-alpha: 0.12;
+  --form-shade: #02060f; --form-shade-alpha: 0.5;
+  --pipe-warm: #ff3d4a; --pipe-warm-edge: #b3202b;
+  --pipe-cool: #3f8cff; --pipe-cool-edge: #1f56b8;
   --shadow-card: 0 1px 0 #ffffff09 inset, 0 10px 24px -14px #000000b3;
   --shadow-ctl: 0 1px 0 #ffffff0d inset, 0 1px 2px #0006;
   --shadow-pop: 0 0 0 1px #00000080, 0 30px 70px -20px #000000d9;
@@ -392,10 +414,66 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 :root[data-theme="dark"] .link__line { stroke: var(--ink-2); }
 :root[data-theme="dark"] #st-head path { fill: var(--ink-2); }
 
+/* ---------- Front-view drawing (js/engine/draw.js) ---------- */
+.stage.is-plate .floor { fill: none; } /* a drawing of a real thing stands on no floor pattern */
+.stage.is-plate::after { background: radial-gradient(ellipse at center, transparent 74%, var(--stage) 100%); } /* the drawing fills the stage: keep its corners clear */
+.form__fill { fill: var(--form-fill); fill-opacity: var(--form-alpha); }
+.form__rim { fill: none; stroke: var(--form-rim); stroke-opacity: var(--form-rim-alpha); stroke-linejoin: round; }
+.form__light { fill: var(--form-light); fill-opacity: var(--form-light-alpha); }
+.form__groove { fill: none; stroke: var(--form-shade); stroke-opacity: var(--form-shade-alpha); stroke-linecap: round; stroke-linejoin: round; }
+.form__shadow { fill: var(--form-shade); fill-opacity: var(--form-shade-alpha); }
+.form__edge { fill: none; stroke: var(--form-line); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.form__detail { fill: none; stroke: var(--form-line); stroke-opacity: 0.4; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+
+/* An inner region. Give each kind a class that sets --shape-fill and --shape-line. */
+.shape__fill { fill: var(--shape-fill, var(--paper-sunk)); }
+.shape__detail { fill: none; stroke: var(--shape-line, var(--form-line)); stroke-opacity: 0.55; stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.shape__edge { fill: none; stroke: var(--shape-line, var(--form-line)); stroke-width: 1.3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.shape__ring { fill: none; stroke: var(--accent); stroke-width: 3.2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; transition: opacity 0.4s; }
+.shape__halo { fill: none; stroke: var(--accent); stroke-width: 14px; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: 0; transition: opacity 0.5s; }
+.shape.is-active .shape__ring, .shape.is-found .shape__ring { opacity: 1; }
+.shape.is-found .shape__halo { opacity: 0.25; }
+.shape.no-fill .shape__fill { fill: none; }
+
+/* A tube that carries a flow. Its flow marks are quiet on purpose: thin light
+   streaks inside the tube and small arrowheads, so the drawing stays readable. */
+.pipe path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pipe__edge { stroke: var(--p-edge); }
+.pipe__body { stroke: var(--p-body); }
+.pipe__shine { stroke: var(--pipe-shine); }
+.pipe__cap { stroke-opacity: 0.9; }
+.pipe { --streak-w: 1.6px; --streak-len: 7px; --streak-gap: 22px; --streak-time: 0.5s; } /* length, gap and width are re-set from the zoom by draw.js */
+.pipe .pipe__streak { stroke: var(--flow-streak); stroke-width: var(--streak-w); stroke-dasharray: var(--streak-len) var(--streak-gap); opacity: 0; transition: opacity 0.35s; }
+.pipe.is-flowing .pipe__streak { opacity: 0.95; animation: streak var(--streak-time) linear infinite; }
+.pipe .pipe__arrow { fill: var(--flow-arrow); stroke: var(--p-edge); stroke-width: 0.9px; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 0.35s; }
+.pipe.is-flowing .pipe__arrow { opacity: 1; }
+
+.callout__lead { fill: none; stroke: var(--tag-fill); stroke-linejoin: round; }
+.callout__dot { fill: var(--tag-fill); stroke: var(--stage); }
+.callout__pill { fill: var(--tag-fill); stroke: var(--tag-line); }
+.t-callout { font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: var(--tag-text); }
+.callout--accent .callout__pill, .callout--accent .callout__dot { fill: var(--accent); }
+.callout--accent .callout__lead { stroke: var(--accent); }
+.callout--accent .t-callout { fill: var(--on-accent); }
+.callout--quiet .callout__pill { fill: var(--paper-raised); stroke: var(--line-strong); }
+.callout--quiet .t-callout { fill: var(--ink-2); font-weight: 560; }
+.callout--quiet .callout__lead { stroke: var(--ink-4); }
+.callout--quiet .callout__dot { fill: var(--ink-3); }
+
+/* The step's label as a chip, for narrow stages where side labels do not fit (stage.say in draw.js). */
+.stage__say { display: none; }
+/* Colour key for the flows, bottom-left of the stage (lesson.legend). */
+.stage__legend { position: absolute; z-index: 2; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 12px; max-width: min(260px, calc(100% - 24px)); border-radius: 10px; background: color-mix(in oklab, var(--paper) 88%, transparent); border: 1px solid var(--line); font-size: 12.5px; font-weight: 560; color: var(--ink-2); }
+.stage__legend:empty { display: none; }
+.legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.legend__dot { width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--obj-ink); }
+.legend__note { color: var(--ink-3); font-weight: 480; font-size: 12px; }
+
 /* ---------- Keyframes ---------- */
 @keyframes page-in { from { opacity: 0; transform: translateX(var(--slide, 24px)); } }
 @keyframes fact-in { from { opacity: 0; transform: translateY(5px) scale(0.9); } }
 @keyframes flow { to { stroke-dashoffset: calc(-1 * var(--bead-gap)); } }
+@keyframes streak { to { stroke-dashoffset: calc(-1 * (var(--streak-len) + var(--streak-gap))); } }
 @keyframes fresh-in { from { opacity: 0; transform: translateY(8px); } }
 /* `backwards`, not `both`: a lingering transform animation would become the
    containing block for the fixed mobile nav bar inside the step card. */
@@ -422,6 +500,11 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
   .lesson__head { padding: 0 4px; }
   .workspace > *, .lesson > *, .rail > * { min-width: 0; }
   .steps__hint { display: none; }
+  .callout { display: none; }
+  .stage__say:not(:empty) { display: block; position: absolute; z-index: 2; top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 5px 10px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12.5px; font-weight: 650; }
+  .stage__legend { left: 8px; bottom: 6px; max-width: calc(100% - 16px); gap: 3px 10px; padding: 5px 9px; font-size: 11px; }
+  .legend__note { font-size: 10.5px; }
+  .legend__dot { width: 9px; height: 9px; }
 }
 @media (max-width: 639px) {
   .step-card__nav { position: fixed; z-index: 15; inset: auto 0 0 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in oklab, var(--page) 85%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
@@ -669,7 +752,8 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
    * @param id      unique key; the diff is by id
    * @param markup  SVG string drawn around the actor's local origin
    * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
-   * @param size    [halfWidth, heightAbove] in screen px, used only by the camera
+   * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
+   *                null = drawn in place, the camera ignores it (draw.js)
    * @param draw    optional (actor, stage) => void, called every frame while live
    *                (for links and anything that follows other actors)
    */
@@ -813,7 +897,7 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const a of actors.values()) {
       const t = targets[a.id];
-      if (!t || t.o === 0 || a.draw) continue;
+      if (!t || t.o === 0 || a.draw || !a.size) continue;
       const [px, py] = project(t.x ?? 0, t.y ?? 0, t.z ?? 0);
       x0 = Math.min(x0, px - a.size[0]); x1 = Math.max(x1, px + a.size[0]);
       y0 = Math.min(y0, py - a.size[1]); y1 = Math.max(y1, py + 24);
@@ -1583,7 +1667,7 @@ app.innerHTML = `
     </aside>
     <main class="card lesson">
       <header class="lesson__head"><div><h1></h1><p></p></div><div class="lesson__trail"><b data-chapter></b><div class="eyebrow" data-nth></div></div></header>
-      <section class="panel stage" aria-label="Diagram"><div class="stage__host"></div></section>
+      <section class="panel stage" aria-label="Diagram"><div class="stage__host"></div><div class="stage__legend"></div></section>
       <section class="panel steps" aria-label="Steps in this lesson">
         <div class="steps__head"><span class="eyebrow">In this lesson</span><span class="eyebrow"><span class="steps__hint"><kbd>←</kbd> <kbd>→</kbd> to step · </span><span data-step-count></span></span></div>
         <div class="steps__list"></div>
@@ -1629,6 +1713,13 @@ async function open(id, step = 0) {
   state.cards = lesson.cards.map((make) => make(lesson, ctx));
   $('.rail').replaceChildren(...state.cards.map((c) => c.el));
   for (const el of [$('.steps'), ...$('.rail').children]) { el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh'); }
+
+  // Optional colour key over the stage: lesson.legend = { items: [{ tone, text }], note }.
+  // `tone` is a pipe tone (draw.js), so the dot is the colour of that flow.
+  const key = lesson.legend;
+  $('.stage__legend').innerHTML = key
+    ? key.items.map((it) => `<span class="legend__item"><i class="legend__dot" style="background:var(--pipe-${it.tone})"></i>${it.text}</span>`).join('') + (key.note ? `<span class="legend__note">${key.note}</span>` : '')
+    : '';
 
   state.scene = lesson.createScene($('.stage__host'));
   state.index = -1;

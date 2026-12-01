@@ -78,7 +78,8 @@ export function createStage(host, { label = '', pad = { x: 70, top: 110, bottom:
    * @param id      unique key; the diff is by id
    * @param markup  SVG string drawn around the actor's local origin
    * @param layer   0 ground, 1 solids, 2 links, 3 labels (labels always on top)
-   * @param size    [halfWidth, heightAbove] in screen px, used only by the camera
+   * @param size    [halfWidth, heightAbove] in screen px, used only by the camera;
+   *                null = drawn in place, the camera ignores it (draw.js)
    * @param draw    optional (actor, stage) => void, called every frame while live
    *                (for links and anything that follows other actors)
    */
@@ -222,7 +223,7 @@ export function createStage(host, { label = '', pad = { x: 70, top: 110, bottom:
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const a of actors.values()) {
       const t = targets[a.id];
-      if (!t || t.o === 0 || a.draw) continue;
+      if (!t || t.o === 0 || a.draw || !a.size) continue;
       const [px, py] = project(t.x ?? 0, t.y ?? 0, t.z ?? 0);
       x0 = Math.min(x0, px - a.size[0]); x1 = Math.max(x1, px + a.size[0]);
       y0 = Math.min(y0, py - a.size[1]); y1 = Math.max(y1, py + 24);
