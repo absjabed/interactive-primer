@@ -2,7 +2,24 @@
 
 A Claude Code skill that builds **interactive visual lessons and click-through presentations**: one picture stays on screen and changes as you go, with short text beside it and every number in step.
 
-**[See the examples →](https://absjabed.github.io/interactive-primer/)**
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="https://absjabed.github.io/interactive-primer/examples/moon-phases.html"><img src="docs/previews/moon-phases.jpg" alt="Phases of the Moon: a lamp, the Earth and the Moon on a turntable, with the Moon as seen from Earth in a corner window"></a>
+      <br><b>Phases of the Moon</b><br><sub>Hands-on 3D. Slide through the month or press Play; turn the model.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://absjabed.github.io/interactive-primer/examples/blood-journey.html"><img src="docs/previews/blood-journey.jpg" alt="Blood's Journey: a see-through human figure with arteries and veins, labelled on both sides"></a>
+      <br><b>Blood's Journey</b><br><sub>Lesson. One drop of blood round the body, through the heart and lungs.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://absjabed.github.io/interactive-primer/examples/where-your-5-goes.html"><img src="docs/previews/where-your-5-goes.jpg" alt="Where Your $5 Goes: a slide with a big number on the left and coins stacked on five trays on the right"></a>
+      <br><b>Where Your $5 Goes</b><br><sub>Presentation. Fifty coins hop onto trays to show who gets what.</sub>
+    </td>
+  </tr>
+</table>
+
+Click a picture to open it. **[All 13 examples →](https://absjabed.github.io/interactive-primer/)**
 
 Each result is a single HTML file: soft, rounded diagrams, dots travelling along arrows, 3D models you can turn, light and dark themes with a smooth switch, keyboard stepping, and a link for every step.
 
