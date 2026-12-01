@@ -230,6 +230,32 @@ function collect(win, size) {
   }
 }
 
+// ---------- A 3D bench: does it keep drawing while it moves? ----------
+let benchWin = null;
+/** Run the action once and turn the model a little, as a drag would, and count the frames drawn. */
+async function benchMotion(win, size) {
+  const bench = win.bench, where = 'the page';
+  const count = async (ms, start) => {
+    let frames = 0, worst = 0, last = 0, on = true;
+    const tick = (now) => { if (last) worst = Math.max(worst, now - last); last = now; frames++; if (on) win.requestAnimationFrame(tick); };
+    win.requestAnimationFrame(tick);
+    const t0 = performance.now();
+    await start?.();
+    await sleep(ms);
+    on = false;
+    return { fps: Math.round((frames - 1) / ((performance.now() - t0) / 1000)), worst: Math.round(worst) };
+  };
+  if ((await count(600)).fps < 40) return add('note', size, where, 'motion was not timed: this window is hidden or covered, so the browser is drawing it slowly');
+  let threw = '';
+  const moving = await count(2600, async () => {
+    try { bench.act?.(); } catch (e) { threw = e.message; }
+    for (let i = 0; i < 70; i++) { bench.stage.view.az += 0.015; bench.stage.invalidate(); await sleep(16); }
+  });
+  if (threw) add('problem', size, where, `the action button stops with a script error: ${threw}`);
+  if (moving.worst > 400) add('problem', size, where, `it stopped drawing for ${moving.worst} ms while the action ran and the model was turned (${moving.fps} frames a second overall)`);
+  else if (moving.fps < 30) add('note', size, where, `only ${moving.fps} frames a second while moving, on this computer`);
+}
+
 // ---------- The walk: every step of every lesson (or every slide) at one size ----------
 const covered = { kind: '', units: 0, steps: 0 };
 async function walk(frame, size, design) {
@@ -239,8 +265,9 @@ async function walk(frame, size, design) {
     await sleep(3000);
     measure(win, size, 'the page', { picture: false });
     collect(win, size);
+    if (design && win.bench) benchWin = win; // timed afterwards, when the other frames are idle
     if (design) add('note', size, 'the page', win.bench
-      ? 'this is a 3D bench: its controls and action button are not exercised here, only loading, sideways scroll and stray text (see stage-3d.md for checking by script)'
+      ? 'this is a 3D bench: its action is run once and the model turned, to see that the page keeps drawing; the values of its controls are not gone through (see stage-3d.md for checking by script)'
       : 'no lesson or presentation handle was found (window.__primer or window.__deck): only loading, sideways scroll and stray text were checked');
     return tell('done');
   }
@@ -347,7 +374,7 @@ function report(hidden) {
     'labels off the picture or over each other, shrunk labels, the right-hand column fitting, the Next label on one line.',
     `CHECKED at ${SIZES[0].join('×')}: stepping backwards, pressing Next quickly, and a link straight to a middle step all give the same picture.`,
     'NOT CHECKED: whether the picture is right and readable, the dark theme, reduced motion, the packed single file,',
-    'a 3D model\'s controls, a presentation\'s notes and overview. For the look, open /__check?sheet and /__check?sheet&theme=dark.',
+    'the values of a 3D model\'s controls, a presentation\'s notes and overview. For the look, open /__check?sheet and /__check?sheet&theme=dark.',
   ].filter(Boolean).join('\n');
   $('#report').textContent = text;
   status(summary);
@@ -372,6 +399,7 @@ async function runCheck() {
   try {
     await Promise.all(SIZES.map((size, i) => walk(makeFrame(size, scale, size.join('×')), size, i === 0)
       .catch((e) => add('problem', size, 'the check itself', `stopped: ${e.message}`))));
+    if (benchWin) await benchMotion(benchWin, SIZES[0]).catch((e) => add('problem', SIZES[0], 'the check itself', `stopped: ${e.message}`));
   } finally { restore(was); }
   report(hidden);
 }

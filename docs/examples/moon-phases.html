@@ -315,6 +315,9 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so the shadow has no hard rim
+  renderer.shadowMap.autoUpdate = false;        // render() asks for it: a frame has two scene passes and needs the shadow drawn once
+  const gl = renderer.getContext();
+  const onePixel = new Uint8Array(4);
 
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
@@ -338,10 +341,10 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
   const caster = new THREE.DirectionalLight('#ffffff', 0.001);
   caster.position.set(...shadowFrom);
   caster.castShadow = true;
-  caster.shadow.mapSize.set(2048, 2048);
+  caster.shadow.mapSize.set(1024, 1024); // the blur below hides the map's resolution; 2048 cost four times as much for the same look
   Object.assign(caster.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 20, far: 320 });
-  caster.shadow.radius = 11;
-  caster.shadow.blurSamples = 20;
+  caster.shadow.radius = 5.5;
+  caster.shadow.blurSamples = 12;
   caster.shadow.bias = -0.0004;
   scene.add(caster, caster.target);
 
@@ -415,6 +418,67 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
   });
   quadScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), edgeMat));
 
+  // ---------- Speed: full quality when still, lighter while things move ----------
+  // A frame is three passes over 1.5 times the screen's pixels (or more) and a
+  // blurred shadow. A games card draws that in a few milliseconds; the graphics
+  // built into a laptop can need 30. So the stage times its own frames. The
+  // first time something moves it draws a few frames at each level below, best
+  // first, waits for the graphics card to finish each, and keeps the first
+  // level that is quick enough. While things move (a tween, a drag) it draws
+  // at that level; when they stop it draws once more at full quality. A machine
+  // that is quick enough never leaves the full level, so nothing changes there.
+  const LEVELS = [
+    { scale: 1, samples: 4, shadowEvery: 1, quick: 15 },   // quick: stay here if a frame takes no longer (ms): 60 a second
+    { scale: 0.7, samples: 0, shadowEvery: 1, quick: 24 }, // about one buffer pixel per screen pixel, no multisampling; 40 a second here beats 60 at the level below
+    { scale: 0.5, samples: 0, shadowEvery: 2 },            // half that again, shadow every other frame: coarse, but it moves
+  ];
+  let level = 0;             // what the buffers are set up for now
+  let motionLevel = -1;      // the level to move at; -1 until measured
+  let probe = { level: 0, best: Infinity, n: 0 };
+  const timings = [];        // what was measured, [level, ms] pairs: see stage.quality()
+  let measuredArea = 0, lastDraw = -1e9, frameNo = 0, settleTimer = 0;
+
+  /** Size the canvas and both render targets for the current level. */
+  function sizeBuffers() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    const { scale, samples } = LEVELS[level];
+    const dpr = Math.min(2, Math.max(1.5, devicePixelRatio)) * scale; // at full level: supersample on 1x screens, outlines need it
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    if (rtColor.samples !== samples) { rtColor.samples = samples; rtColor.dispose(); }
+    rtColor.setSize(w * dpr, h * dpr);
+    rtNormal.setSize(w * dpr, h * dpr);
+    edgeMat.uniforms.texel.value.set(1 / (w * dpr), 1 / (h * dpr));
+    edgeMat.uniforms.thickness.value = Math.max(1, 1.15 * dpr); // a little over 1 CSS px either side of the edge
+  }
+  function setLevel(i) { if (i !== level) { level = i; sizeBuffers(); } }
+
+  /** Draw now. `moving`: one of a run of frames, so at the level this machine keeps up with. */
+  function draw(moving) {
+    clearTimeout(settleTimer);
+    if (!moving) { setLevel(0); render(); return; }
+    if (motionLevel < 0) {
+      setLevel(probe.level);
+      const t0 = performance.now();
+      render();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel); // returns only once the frame is really drawn
+      const ms = performance.now() - t0;
+      timings.push([probe.level, Math.round(ms)]);
+      // The first frame at a level also pays for new buffers (and perhaps a shader): judge by the next two.
+      if (probe.n++) probe.best = Math.min(probe.best, ms);
+      if (probe.n >= 3) {
+        if (probe.level === LEVELS.length - 1 || probe.best <= LEVELS[probe.level].quick) { motionLevel = probe.level; measuredArea = host.clientWidth * host.clientHeight; }
+        else probe = { level: probe.level + 1, best: Infinity, n: 0 };
+      }
+    } else {
+      setLevel(motionLevel);
+      render();
+    }
+    // Nothing more for a moment: the same picture again, at full quality.
+    settleTimer = setTimeout(() => { if (!tweens.size && level) { setLevel(0); render(); } }, 180);
+  }
+
   // ---------- Tweens and the on-demand loop ----------
   const tweens = new Set();
   const renderHooks = new Set();
@@ -433,6 +497,7 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
 
   function frame(now) {
     raf = 0;
+    const moving = tweens.size > 0 || now - lastDraw < 120;
     for (const t of [...tweens]) {
       if (now < t.t0) continue;
       const k = t.dur > 0 ? Math.min(1, (now - t.t0) / t.dur) : 1;
@@ -440,8 +505,11 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
       if (k >= 1) { tweens.delete(t); t.done?.(); }
       dirty = true;
     }
-    if (dirty) { dirty = false; render(); }
-    if (tweens.size) raf = requestAnimationFrame(frame); // otherwise sleep
+    if (dirty) { dirty = false; lastDraw = now; draw(moving); }
+    // One frame ahead, never two: an update that called invalidate() has already
+    // booked the next one, and a second booking here would double the frames
+    // on every frame (1, 2, 4, 8 ... a freeze within a second).
+    if (tweens.size && !raf) raf = requestAnimationFrame(frame); // otherwise sleep
   }
 
   function placeCamera() {
@@ -457,6 +525,7 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
 
   function render() {
     placeCamera();
+    renderer.shadowMap.needsUpdate = frameNo++ % LEVELS[level].shadowEvery === 0; // drawn by the first scene pass below, then left alone
     edgeMat.uniforms.depthRange.value = camera.far - camera.near;
     renderer.setRenderTarget(rtNormal);
     renderer.setClearColor(0x000000, 0);
@@ -482,13 +551,9 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(2, Math.max(1.5, devicePixelRatio)); // supersample on 1x screens: outlines need it
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
-    rtColor.setSize(w * dpr, h * dpr);
-    rtNormal.setSize(w * dpr, h * dpr);
-    edgeMat.uniforms.texel.value.set(1 / (w * dpr), 1 / (h * dpr));
-    edgeMat.uniforms.thickness.value = 1.15 * dpr; // a little over 1 CSS px either side of the edge
+    sizeBuffers();
+    // A much bigger or smaller stage is a different amount of work: measure again.
+    if (measuredArea && Math.abs((w * h) / measuredArea - 1) > 0.3) { motionLevel = -1; probe = { level: 0, best: Infinity, n: 0 }; }
     leaders.setAttribute('viewBox', `0 0 ${w} ${h}`);
     invalidate();
   }
@@ -701,7 +766,7 @@ function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shadowOpacit
 
   resize();
   return {
-    scene, camera, view, tween, invalidate, setParts, setCallouts, setCalloutText, moveCallout, drawIn, flyTo, turn, zoomBy, setLook,
+    scene, camera, view, tween, invalidate, quality: () => ({ level, motionLevel, timings }), setParts, setCallouts, setCalloutText, moveCallout, drawIn, flyTo, turn, zoomBy, setLook,
     part: (id) => parts.get(id)?.group,
     // v2.fit = [fw, fh] re-fits the auto-framing to a different share of the
     // stage (tall benches need more than the default 30% of the height); it
