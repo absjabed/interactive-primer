@@ -33,7 +33,7 @@ Run with `python scripts/serve.py <path-to-starter> 4173`. For production, insta
 
 | Ingredient | Setting |
 |---|---|
-| Camera | orthographic; elevation 43°, azimuth 36°; turns in quarter steps; pan and zoom |
+| Camera | orthographic; home angle elevation 43°, azimuth 36° unless the lesson sets its own (§5 `view`); turns in quarter steps; pan and zoom |
 | Canvas | transparent (`alpha: true`, clear alpha 0) over a CSS backdrop (graph paper here) |
 | Materials | `MeshStandardMaterial`, roughness 0.4–0.8, metalness only for metal; no textures |
 | Shape | soft: rounded outlines with a small bevel on every solid (see the kit). Seen large, a bevel shades smoothly; seen small, it collapses into a clean ink line |
@@ -60,8 +60,10 @@ stage.setCalloutText(i, title, body)  // update one in place (live readouts)
 stage.tween({ dur, delay, ease, update(eased, raw), done })   // returns a handle with cancel()
 stage.drawIn(wireMesh, { dur, delay })
 stage.flyTo({ target, az, el, zoom }, dur)
-stage.home({ fit, ...overrides })     // fly to the auto-framed home view. fit = [fw, fh], the share of the
-                                      // stage's half-width / half-height to fill (default [0.36, 0.3]); raise fh for tall models
+stage.home({ fit, az, el, ...overrides })  // fly to the auto-framed home view.
+                                      // fit = [fw, fh]: HALF the share of the stage the model may fill. The default
+                                      // [0.36, 0.3] allows 72% of the width and 60% of the height; 0.5 fills the stage.
+                                      // az, el (radians): this lesson's own home angle
 stage.turn(±1)   stage.zoomBy(f)
 stage.setLook({ ink, shadow, shadowOpacity })   // theme change; draws immediately
 stage.invalidate()                    // request a render after changing anything by hand
@@ -70,7 +72,9 @@ stage.destroy()
 
 **Parts are diffed by `id` + `key`.** Same id and key: the part stays and glides to its new `at` with a small hop (`hop`, default 10 units; `hop: 0` slides it along the floor). Same id, different key: the old one leaves and a new one is built (use for swapped components, e.g. `key: 'r1|470'`). Missing id: leaves. New id: drops in, 130 ms after the previous one. After `setParts`, the home view is re-framed around everything on the bench.
 
-**Callouts** are HTML. `anchor` is a part id, `'partId.anchorName'` (an `anchor()` inside the part), or a world `[x, y, z]`. `dx, dy` offset the card from the anchor in pixels; cards are clamped inside the stage. `pill: true` makes a small dark readout instead of a card. Cards appear 1 s after a scene change and hide when the learner turns the bench away from home.
+**Callouts** are HTML. `anchor` is a part id, `'partId.anchorName'` (an `anchor()` inside the part), or a world `[x, y, z]`. `dx, dy` offset the card from the anchor in pixels; cards are clamped inside the stage. `pill: true` makes a small dark readout instead of a card. Cards and their leader lines appear together 1 s after a scene change, hide when the learner turns the bench away from the home angle, and come back at once on return. Calling `setCallouts` again with the same cards on the same anchors changes their words in place; a different set is rebuilt and fades in again.
+
+**Resizing.** When the stage changes size (a narrowed window, a turned phone) the view is rescaled by the change in the home framing, so the model keeps its share of the stage and the learner's own zoom is kept.
 
 Easings: `linear in out inOut back`.
 
@@ -117,13 +121,16 @@ export default {
   maths(values, solved)     → html                            // Maths tab, live numbers
   sums?(values, solved)     → html                            // formulas with live numbers, on the Overview tab
   action?: { label(values, solved), run(stage, values, solved) }  // one button under the controls (Lift, Run, Drop); also the L key
-  view?: { zoom?, az?, target?, fit? }
+  view?: { zoom?, az?, el?, target?, fit? }                       // home view; az and el in radians
+  theme?(stage)                                                // runs on a theme change (repaint decals)
 };
 ```
 
-`main.js` calls `update({ structural: true })` when a lesson opens (parts, callouts, tab) and `update()` on every control change (`solve` → `apply` → readout → tab). Keep `solve` pure; every number shown anywhere comes from it.
+`main.js` calls `update({ structural: true })` when a lesson opens (parts, callouts, readout, tab) and `update()` on every control change (`solve` → `apply` → readout → tab). `readout` runs every time, the first included. Keep `solve` pure; every number shown anywhere comes from it.
 
-A param with `rebuild: true` re-runs `parts()` and `callouts()` when it changes: use it for controls that add, remove or swap parts. `action.run` starts a timed motion with `stage.tween`; keep the returned handles and `cancel()` them, or put the scene back to rest first, if the learner changes a control mid-motion. The Overview tab re-renders on every change, so `sums` stays live; put the reasoning on the Maths tab.
+**Home angle.** The default suits a model with depth. A subject that lives in one upright plane (gears, a clock face, a lever seen from the side) is hidden by it: give the lesson `view: { az, el }` that faces the plane, about az 20° and el 25° (written in radians). The framing is measured from that angle and the callouts stay visible there. `fit` is described in §3.
+
+A param with `rebuild: true` re-runs `parts()` and `callouts()` when it changes: use it for controls that add, remove or swap parts. `action.run` starts a timed motion with `stage.tween`. Keep the handles of the ACTION's tweens in their own list and `cancel()` those, or put the scene back to rest first, when the learner changes a control mid-motion. Do not put the tweens that `apply` starts for a control change in the same list: pressing the action would then cancel a part that is still gliding to its new place and leave it half-way. The Overview tab re-renders on every change, so `sums` stays live; put the reasoning on the Maths tab.
 
 Register the lesson in the `LESSONS` array in `main.js`.
 
@@ -142,7 +149,7 @@ Register the lesson in the `LESSONS` array in `main.js`.
 
 - Render on demand: nothing draws unless a tween is live or `invalidate()` was called.
 - Dispose geometry and materials when a part leaves (the stage does this).
-- Share materials between identical parts; use `InstancedMesh` for many copies (holes, screws, flow markers).
+- Share materials between identical parts; use `InstancedMesh` for many copies (holes, screws, flow markers). The stage frees a leaving part's geometry and materials only when no part still on the bench uses them, so sharing is safe.
 - Keep shadow map updates tied to change; 2048² is enough.
 - Cap pixel ratio at 2.
 
@@ -157,5 +164,7 @@ Register the lesson in the `LESSONS` array in `main.js`.
 - Checking by script: `window.bench` exposes `{ stage, lesson, values, solved, set(key, value), act() }`. Set every control value, run the action, and read `solved` and the readout pills (`.readout`). Poll for the final state; do not wait a fixed time.
 - `Object3D.position` cannot be replaced with `Object.assign(mesh, { position })`; set `mesh.position.y = …` or use the helper's x, y, z arguments.
 - Hard-coded colours in the shell break the dark theme. Use the tokens (`--glass`, `--well`, `--on-ink`) for anything drawn over the stage or on an ink-filled control.
+- A decal painted on the floor sits on the page, so it must follow the theme: read its colour from a token (`getComputedStyle(document.documentElement).getPropertyValue('--muted')`) and repaint it in the lesson's `theme(stage)` hook with `stage.part(id).userData.redraw()`. The lever's ruler does this. Colours ON a part (wood, steel) stay as they are in both themes.
+- The side panel is short. At 1440 × 900 the tabs and the Try-it block leave the panel body about 500 px: a heading, a lede of two or three lines, three feature rows and at most two formula boxes. Check every tab at that size and cut words before shrinking type.
 - Colours passed to materials are sRGB hex; do not also convert them by hand.
 - Preview panes that hide the tab throttle `requestAnimationFrame`; wait a few seconds before judging entrance animations from a screenshot.

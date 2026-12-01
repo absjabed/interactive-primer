@@ -191,7 +191,8 @@ export function createStage(host, { label = '', pad = { x: 70, top: 110, bottom:
     a.g.style.opacity = a.p.o;
     const shadow = a.g.querySelector('.shadow');
     if (shadow) {
-      // The shadow stays on the ground while the object rises.
+      // The shadow stays on the ground while the object rises, and fades with
+      // height. Its base strength is the stylesheet's fill-opacity (--cast-strength).
       shadow.setAttribute('transform', `translate(0 ${a.p.z})`);
       shadow.style.opacity = 1 - Math.min(1, a.p.z / 170) * 0.7;
     }

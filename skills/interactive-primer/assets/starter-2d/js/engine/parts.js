@@ -43,8 +43,10 @@ export function block({ w = 56, d = 56, h = 44, r = 7, text = '' } = {}) {
   };
 }
 
-/** A low platform that groups blocks: array, tray, queue, shelf. */
-export function slab({ w = 400, d = 90, h = 16, r = 12, caption = '' } = {}) {
+/** A low platform that groups blocks: array, tray, queue, shelf.
+ *  `hatch: false` leaves the accent stripes off the end face: use it when a
+ *  picture has several slabs, so the accent still means "look here". */
+export function slab({ w = 400, d = 90, h = 16, r = 12, caption = '', hatch = true } = {}) {
   const p = prism({ w, d, h, r });
   const [cx, cy] = p.centers.left;
   return {
@@ -55,7 +57,7 @@ export function slab({ w = 400, d = 90, h = 16, r = 12, caption = '' } = {}) {
       <path class="shadow" d="${p.foot}" filter="url(#st-soft)"/>
       <path class="f-ink s-ink" d="${p.left}"/>
       <path class="f-right s-ink" d="${p.right}"/>
-      <path class="hatch" d="${p.right}" fill="url(#st-hatch)"/>
+      ${hatch ? `<path class="hatch" d="${p.right}" fill="url(#st-hatch)"/>` : ''}
       <path class="f-top s-ink" d="${p.top}"/>
       <text class="t-caption" data-text transform="${faceMatrix.left([cx, cy])}">${esc(caption)}</text>`,
   };

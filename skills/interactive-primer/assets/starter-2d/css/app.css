@@ -138,7 +138,7 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .f-left { fill: var(--obj-left); }
 .f-right { fill: var(--obj-right); }
 .p-accent { fill: var(--accent); }
-.shadow { fill: var(--cast); opacity: var(--cast-strength); stroke: none; }
+.shadow { fill: var(--cast); fill-opacity: var(--cast-strength); stroke: none; } /* fill-opacity, not opacity: the stage writes opacity inline to fade the shadow as its object lifts */
 .actor path, .actor rect, .actor circle { transition: fill 0.4s, stroke 0.4s; }
 .hatch { transition: opacity 0.4s; pointer-events: none; }
 .t-face { font-size: 22px; font-weight: 750; text-anchor: middle; dominant-baseline: central; fill: var(--obj-ink); }

@@ -9,7 +9,8 @@
 //   title    the headline (required). Keep it under about 40 characters.
 //   text     one sentence. May contain <b>.
 //   points   up to three short lines, instead of or after `text`
-//   figure   { value, label, unit? }  the one number this slide is about
+//   figure   { value, label, unit?, prefix?, decimals? }  the one number this
+//            slide is about (money: prefix '$', decimals 2)
 //   state    the picture (only in a section with a scene)
 //   kind     'title' | 'statement' | 'list' for word-only slides
 //   eyebrow  small label above the headline (defaults to the section title)

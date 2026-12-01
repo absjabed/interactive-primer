@@ -44,6 +44,10 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
   const view = { target: new THREE.Vector3(0, 8, 0), az: HOME.az, el: HOME.el, zoom };
+  // The home angle. A lesson may choose its own (view.az / view.el, radians);
+  // framing and the "turned away" test follow it. home() sets it.
+  const homeAng = { ...HOME };
+  let homeFit = null; // the lesson's own [fw, fh] for the home framing, if any
 
   // Layer 0 = solids (outlined, pickable). Layer 1 = floor, glows, markers.
   camera.layers.enable(1);
@@ -196,7 +200,7 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
     renderer.render(quadScene, quadCam);
     // Callout cards are laid out for the home angle. Once the learner turns the
     // bench they would cover the model, so only the small readouts stay.
-    const turned = Math.abs(Math.atan2(Math.sin(view.az - HOME.az), Math.cos(view.az - HOME.az))) > 0.06;
+    const turned = Math.abs(Math.atan2(Math.sin(view.az - homeAng.az), Math.cos(view.az - homeAng.az))) > 0.06;
     host.classList.toggle('is-away', turned);
     layoutCallouts();
   }
@@ -212,6 +216,13 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
     edgeMat.uniforms.texel.value.set(1 / (w * dpr), 1 / (h * dpr));
     edgeMat.uniforms.thickness.value = 1.15 * dpr; // a little over 1 CSS px either side of the edge
     leaders.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    // Zoom is pixels per unit, so a stage that changes size (a narrowed
+    // window, a turned phone) would crop or shrink the model. Scale the view
+    // by the change in the home framing; the learner's own zoom is kept.
+    if (homeExtent) {
+      const z = fitZoom();
+      if (homeView.zoom > 0 && z !== homeView.zoom) { view.zoom *= z / homeView.zoom; homeView.zoom = z; }
+    }
     invalidate();
   }
   const ro = new ResizeObserver(resize);
@@ -269,8 +280,9 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
   function frameHome() {
     if (bounds.isEmpty()) return;
     const c = bounds.getCenter(new THREE.Vector3());
-    const right = new THREE.Vector3(Math.cos(HOME.az), 0, -Math.sin(HOME.az));
-    const up = new THREE.Vector3(-Math.sin(HOME.el) * Math.sin(HOME.az), Math.cos(HOME.el), -Math.sin(HOME.el) * Math.cos(HOME.az));
+    const { az, el } = homeAng;
+    const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const up = new THREE.Vector3(-Math.sin(el) * Math.sin(az), Math.cos(el), -Math.sin(el) * Math.cos(az));
     let rw = 1, rh = 1;
     for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
       const d = v.set(x, y, z).sub(c);
@@ -280,8 +292,12 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
     homeView = { target: [c.x, c.y, c.z], zoom: fitZoom() };
   }
 
-  /** Zoom that makes the bench fill fw of the stage's half-width and fh of its half-height. */
-  function fitZoom([fw, fh] = [0.36, 0.3]) {
+  /**
+   * Zoom for the home view. fw and fh are HALF the share of the stage the
+   * bench may fill: [0.36, 0.3] lets it take up to 72% of the width and 60%
+   * of the height, whichever limit is reached first. 0.5 fills the stage.
+   */
+  function fitZoom([fw, fh] = homeFit || [0.36, 0.3]) {
     if (!homeExtent) return zoom;
     return Math.min(22, (host.clientWidth * fw) / homeExtent.rw, (host.clientHeight * fh) / homeExtent.rh);
   }
@@ -297,8 +313,15 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
     tween({ dur: MOTION3D.partOut, ease: 'in', update: (e) => { group.scale.setScalar(Math.max(0.001, 1 - e)); group.position.y = y + 30 * e; }, done: () => { scene.remove(group); dispose(group); } });
   }
 
+  // Free a part that has left the scene. Geometry and materials that parts
+  // still on the bench share with it are kept, so sharing materials is safe.
   function dispose(root) {
-    root.traverse((o) => { o.geometry?.dispose(); if (o.material) [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
+    const used = new Set();
+    scene.traverse((o) => { if (o.geometry) used.add(o.geometry); if (o.material) [].concat(o.material).forEach((m) => used.add(m)); });
+    root.traverse((o) => {
+      if (o.geometry && !used.has(o.geometry)) o.geometry.dispose();
+      if (o.material) [].concat(o.material).forEach((m) => { if (!used.has(m)) { m.map?.dispose(); m.dispose(); } });
+    });
   }
 
   // ---------- Callouts: HTML cards with dashed leaders to 3D anchors ----------
@@ -307,19 +330,33 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
 
   /** list: [{ anchor: 'partId' | 'partId.anchorName' | [x,y,z], title, body, dx, dy, pill? }] */
   function setCallouts(list) {
+    // The same cards on the same anchors (a control swapped a part): change
+    // the words in place. Rebuilding would blink every card off for a second.
+    const same = list.length === callouts.length && list.every((c, i) => !c.pill === !callouts[i].pill && String(c.anchor) === String(callouts[i].anchor));
+    if (same) {
+      callouts = list.map((c, i) => ({ ...c, el: callouts[i].el, line: callouts[i].line, dot: callouts[i].dot }));
+      callouts.forEach((c, i) => setCalloutText(i, c.title, c.body || ''));
+      return;
+    }
     calloutLayer.innerHTML = '';
     leaders.innerHTML = '';
     callouts = list.map((c, i) => {
       const el = document.createElement(c.pill ? 'div' : 'article');
       el.className = c.pill ? 'readout' : 'callout';
       el.innerHTML = c.pill ? c.title : `<h3>${c.title}</h3><p>${c.body || ''}</p>`;
-      el.style.transitionDelay = `${(reducedMotion() ? 0 : MOTION3D.calloutDelay) + i * 60}ms`;
       calloutLayer.append(el);
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', 4);
       if (!c.pill) leaders.append(line, dot);
-      requestAnimationFrame(() => el.classList.add('is-in'));
+      // A card waits for the parts to land, and its leader line waits with it
+      // (a line that arrives first points at nothing). The wait is for this
+      // first entrance only: once shown, cards come back at once after a turn.
+      const own = [el, line, dot];
+      const delay = (reducedMotion() ? 0 : MOTION3D.calloutDelay) + i * 60;
+      for (const n of own) n.style.transitionDelay = `${delay}ms`;
+      requestAnimationFrame(() => { for (const n of own) n.classList.add('is-in'); });
+      setTimeout(() => { for (const n of own) n.style.transitionDelay = ''; }, delay + 700);
       return { ...c, el, line, dot };
     });
     invalidate();
@@ -404,10 +441,21 @@ export function createStage3D(host, { ink = '#141a2c', shadow = '#7a5532', shado
   return {
     scene, camera, view, tween, invalidate, setParts, setCallouts, setCalloutText, drawIn, flyTo, turn, zoomBy, setLook,
     part: (id) => parts.get(id)?.group,
-    // v2.fit = [fw, fh] re-fits the auto-framing to a different share of the
-    // stage (tall benches need more than the default 30% of the height); it
-    // follows the stage size, unlike a fixed zoom.
-    home: ({ fit, ...v2 } = {}) => flyTo({ ...homeView, ...(fit ? { zoom: fitZoom(fit) } : {}), az: HOME.az, el: HOME.el, ...v2 }, 1100),
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); for (const p of parts.values()) dispose(p.group); renderer.dispose(); rtColor.dispose(); rtNormal.dispose(); host.innerHTML = ''; },
+    // Fly to the home view. `az` / `el` (radians) give a lesson its own home
+    // angle: the framing is measured from it and callouts stay visible there.
+    // `fit` = [fw, fh] re-fits the framing (see fitZoom); it follows the stage
+    // size, unlike a fixed `zoom`. Left out, each goes back to the default.
+    home({ fit, az, el, ...v2 } = {}) {
+      homeAng.az = az ?? HOME.az; homeAng.el = el ?? HOME.el;
+      homeFit = fit || null;
+      frameHome();
+      flyTo({ ...homeView, ...v2, az: homeAng.az, el: homeAng.el }, 1100);
+    },
+    destroy() {
+      cancelAnimationFrame(raf); ro.disconnect();
+      for (const p of parts.values()) scene.remove(p.group);
+      for (const p of parts.values()) dispose(p.group);
+      renderer.dispose(); rtColor.dispose(); rtNormal.dispose(); host.innerHTML = '';
+    },
   };
 }

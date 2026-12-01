@@ -132,16 +132,20 @@
   --shadow-pop: 0 0 0 1px #00000080, 0 30px 70px -20px #000000d9;
 }
 
-/* Skins: set data-skin on <html>. Add your own by overriding a few tokens. */
+/* Skins: set data-skin on <html>. Add your own by overriding a few tokens.
+   A skin's accent and fonts go in the plain block. Its page, paper, line and
+   ink colours go in a :not([data-theme="dark"]) block: a plain skin block has
+   the same weight as the dark theme and comes later, so it would keep a light
+   page (and dark ink) in dark mode. A skin that wants its own dark page adds a
+   [data-skin="…"][data-theme="dark"] block. */
 :root[data-skin="ember"] { --accent: #d2562f; }
-:root[data-skin="blueprint"] {
-  --accent: #2f5fd0;
+:root[data-skin="blueprint"] { --accent: #2f5fd0; --font-sans: var(--font-mono); }
+:root[data-skin="blueprint"]:not([data-theme="dark"]) {
   --page: #f2f4f9; --paper: #f6f8fc; --paper-raised: #fbfcfe; --paper-sunk: #e3e8f2;
   --line: #d5dbe8; --line-strong: #bcc5d8; --grid-line: #d3daea;
-  --font-sans: var(--font-mono);
 }
-:root[data-skin="field"] {
-  --accent: #c8661d;
+:root[data-skin="field"] { --accent: #c8661d; }
+:root[data-skin="field"]:not([data-theme="dark"]) {
   --page: #f1e9d8; --paper: #f5eedf; --paper-raised: #f9f3e6; --paper-sunk: #e4d9c3;
   --line: #d6c9b0; --line-strong: #bfb094; --grid-line: #d9ccb3;
   --ink: #1f3327; --ink-2: #33473a;

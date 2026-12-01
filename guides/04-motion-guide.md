@@ -105,7 +105,7 @@ Give every flow colour a legend entry. Provide Pause and Replay when anything lo
 - **Auto-frame.** After planning a step, fit all visible actors with padding and tween the view. Reuse the previous framing when the new content still fits and has drifted less than about 12%, so small additions do not make the picture jitter.
 - **Reveal by pulling back.** Start tight on one actor; widen as others join.
 - **Zoom out first.** When the next layout is wider, widen the view over ~380 ms before moving the actors.
-- **3D drafting angle.** Orthographic, elevation 41–43°, azimuth 36° or 45°. Rotation in quarter turns keeps every view "designed". A top-down view is a second fixed stop.
+- **3D drafting angle.** Orthographic, elevation 41–43°, azimuth 36° or 45°, for a model with depth. A subject that lives in one upright plane (gears, a clock face, a lever seen from the side) is hidden by that angle: face the plane instead, about azimuth 20° and elevation 25°, and make that the lesson's home view. Rotation in quarter turns keeps every view "designed". A top-down view is a second fixed stop.
 - **Shots in a procedure.** Each stage has an authored framing (wide for gathering, close for the delicate action).
 
 ## 4.9 Motion in the 3D look

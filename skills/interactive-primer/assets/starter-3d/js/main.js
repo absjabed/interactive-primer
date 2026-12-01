@@ -4,6 +4,7 @@
 // Optional lesson hooks beyond params / solve / parts / apply (stage-3d.md §5):
 //   - a param with `rebuild: true` re-runs parts() and callouts() when it changes
 //     (for controls that add, remove or swap parts);
+//   - `theme(stage)` runs on a theme change: repaint decals that use page colours;
 //   - `action: { label(values, solved), run(stage, values, solved) }` draws one
 //     primary button under the controls (Lift, Run, Drop), also on the L key;
 //   - `sums(values, solved)` is shown live on the Overview tab;
@@ -87,6 +88,17 @@ function renderControls() {
   renderAction();
 }
 
+/** Show the current values on the controls that are already there. Rebuilding
+ *  them would drop keyboard focus and break a slider drag in progress. */
+function syncControls() {
+  for (const el of app.querySelectorAll('[data-controls] [data-param]')) {
+    const value = values[el.dataset.param];
+    if (el.matches('button')) { el.setAttribute('aria-pressed', +el.dataset.value === value); continue; }
+    if (+el.value !== value) el.value = value;
+    el.previousElementSibling.querySelector('output').textContent = `${value} ${lesson.params.find((x) => x.key === el.dataset.param).unit || ''}`;
+  }
+}
+
 function renderAction() {
   const btn = $('[data-action]');
   btn.hidden = !lesson.action;
@@ -98,8 +110,8 @@ function update({ structural = false, rebuild = false } = {}) {
   solved = lesson.solve(values);
   if (structural || rebuild) stage.setParts(lesson.parts(values));
   lesson.apply(stage, values, solved);
-  if (structural || rebuild) stage.setCallouts(lesson.callouts(values, solved));
-  else if (lesson.readout) {
+  if (structural || rebuild) stage.setCallouts(lesson.callouts(values, solved)); // the same cards on the same anchors are updated in place
+  if (lesson.readout) { // every time, the first included, so live labels are never empty
     const r = lesson.readout(values, solved);
     for (const item of Array.isArray(r[0]) ? r : [r]) stage.setCalloutText(...item);
   }
@@ -118,7 +130,7 @@ markDone();
 function setParam(key, value) {
   if (values[key] === value) return;
   values[key] = value;
-  renderControls();
+  syncControls();
   update({ rebuild: !!lesson.params.find((x) => x.key === key)?.rebuild });
 }
 
@@ -142,7 +154,7 @@ async function open(id) {
 
 app.addEventListener('click', (e) => {
   const themeBtn = e.target.closest('[data-theme-toggle]');
-  if (themeBtn) return store.set('theme', switchTheme(themeBtn, { onApply: () => stage.setLook(look()) }));
+  if (themeBtn) return store.set('theme', switchTheme(themeBtn, { onApply: () => { lesson?.theme?.(stage); stage.setLook(look()); } }));
   const t = e.target.closest('[data-tab]');
   if (t) { tab = +t.dataset.tab; app.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b === t)); return renderTab(); }
   const p = e.target.closest('button[data-param]');
@@ -155,11 +167,13 @@ app.addEventListener('input', (e) => {
   const p = e.target.closest('input[data-param]');
   if (!p) return;
   values[p.dataset.param] = +p.value;
-  p.previousElementSibling.querySelector('output').textContent = `${p.value} ${lesson.params.find((x) => x.key === p.dataset.param).unit || ''}`;
+  syncControls();
   update({ rebuild: !!lesson.params.find((x) => x.key === p.dataset.param)?.rebuild });
 });
 addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Typing fields keep their letters. A slider does not use them, so the
+  // shortcuts still work right after the learner has dragged one.
+  if (e.target.closest('textarea, select, input:not([type="range"])') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'q' || e.key === 'Q') stage.turn(-1);
   if (e.key === 'e' || e.key === 'E') stage.turn(1);
   if (e.key === 'l' || e.key === 'L') runAction();

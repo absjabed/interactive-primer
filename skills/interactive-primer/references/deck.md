@@ -72,7 +72,7 @@ A section **with** `createScene` keeps one picture for all its slides. A section
 | `title` | the headline. Required. Under about 40 characters |
 | `text` | one sentence under it. May contain `<b>` |
 | `points` | up to three short lines |
-| `figure` | `{ value, label, unit? }`: the one number the slide is about. `unit` is set smaller beside the number. A numeric `value` rolls from the previous slide's number when both have the same unit; otherwise it simply appears. `roll: false` stops the roll when two numbers share a unit but count different things |
+| `figure` | `{ value, label, unit?, prefix?, decimals? }`: the one number the slide is about. `unit` is set smaller beside the number. For money give `prefix: '$'` and `decimals: 2` ($1.50, also while it rolls); without `decimals` the number is shown whole. A numeric `value` rolls from the previous slide's number when both have the same unit; otherwise it simply appears. `roll: false` stops the roll when two numbers share a unit but count different things |
 | `state` | the whole picture at this slide (sections with a scene). Leave it out to keep the previous slide's picture |
 | `kind` | for word-only slides: `'title'`, `'statement'` (one big sentence) or `'list'` |
 | `eyebrow` | small label above the headline; defaults to the section title |

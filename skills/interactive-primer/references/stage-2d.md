@@ -93,7 +93,7 @@ Each returns `{ markup, size, layer, cls }` (and `draw` for links); spread into 
 | Part | Signature | Notes |
 |---|---|---|
 | `block` | `block({ w, d, h, r, text })` | value cube; text on the front-left face |
-| `slab` | `slab({ w, d, h, r, caption })` | low platform; ink front face with caption |
+| `slab` | `slab({ w, d, h, r, caption, hatch })` | low platform; ink front face with caption. Its end face carries accent stripes; with more than one slab in a picture pass `hatch: false` on all but the one in focus, so the accent still means "look here" |
 | `indexedSlab` | `indexedSlab({ n, pitch, d, h, r, margin })` | platform for an array: `n` cells `pitch` apart, centred on x = 0, with each cell's index printed on the front face |
 | `slot` | `slot({ w, d, h, r })` | a shallow cell on a platform, so empty cells are visible. Layer 1. State: `is-active` (accent outline) |
 | `node` | `node({ w, d, h, r, title, sub, tone })` | soft "pillow" box with two-line label; `tone` a–f picks a role colour. States: `is-active` (accent ring on the top face), `is-found` (ring + accent-tinted top), `is-out` (greyed) |
@@ -195,7 +195,8 @@ A card factory is `(lesson, ctx) => ({ el, update(stepIndex, direction) })`. `ct
 - **Value that changes text:** set `text` on the target; or create one tag per distinct label and show the right one.
 - **Playback lesson (timed events inside a step):** give a step an `events` array, e.g. `[{ at: 0, set: targetsA }, { at: 900, set: targetsB }]`, and in `show()` schedule `stage.set()` calls with `setTimeout`, keeping the timer ids so a new step or a Pause can clear them. For jumping to a step, apply the last event's targets with `{ animate: false }`. Add Play / Step / Reset buttons to the stage panel and a speed multiplier that divides the delays.
 - **Something you can open:** make the moving token a normal actor, listen for clicks on `stage.svg` with `e.target.closest('[data-actor]')`, and show its contents in a side card (fields with one-line explanations; a proportional stacked bar for nested layers).
-- **New skin:** set `data-skin` on `<html>` or override tokens; nothing else changes (the tab icon follows `--accent`).
+- **New skin:** set `data-skin` on `<html>` or override tokens; nothing else changes (the tab icon follows `--accent`). Write a skin in two blocks, as the presets in `tokens.css` do: accent and fonts in `:root[data-skin="x"]`, page, paper, line and ink colours in `:root[data-skin="x"]:not([data-theme="dark"])`. A single block would outrank the dark theme and keep a light page in dark mode. Add `:root[data-skin="x"][data-theme="dark"]` only if the skin wants its own dark page. Check both themes.
+- **Shadow strength:** `--cast` and `--cast-strength` in `tokens.css` (one pair per theme). The stage fades a shadow further as its object lifts.
 - **Theme switch:** `switchTheme(button)` in `js/theme.js` flips `data-theme` and returns the new name to save. With the View Transitions API the new theme opens as a circle growing from the button (620 ms); without it colours cross-fade; with reduced motion it changes at once. The two `::view-transition-*` rules in `app.css` must stay, or the browser's own cross-fade plays on top. Call `paintToggle(button)` once at start to draw the moon or sun.
 - **Vite:** the starter is plain ES modules; `npm create vite@latest` (vanilla), drop the folders in, and the lazy `import()` calls become chunks.
 

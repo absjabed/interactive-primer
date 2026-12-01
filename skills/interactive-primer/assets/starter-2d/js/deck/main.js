@@ -99,13 +99,16 @@ function renderText({ slide, section }, dir) {
 // way ("1,200%"). The unit is set smaller than the number.
 // `roll: false` stops the roll when two numbers share a unit but count
 // different things (0 turned away, then 2,000 served).
-function countTo(el, { value, unit = '', roll = true }) {
+// `prefix` is set before the number at full size ("$"); `decimals` keeps that
+// many places, also while it rolls ($1.50, not $2).
+const number = (n, decimals = 0) => n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+function countTo(el, { value, unit = '', prefix = '', decimals = 0, roll = true }) {
   const u = unit ? `<small>${esc(unit)}</small>` : '';
-  const show = (n) => { el.innerHTML = `${Math.round(n).toLocaleString('en-US')}${u}`; };
+  const show = (n) => { el.innerHTML = `${esc(prefix)}${number(n, decimals)}${u}`; };
   const prev = cur.figure;
-  const from = roll && prev && typeof prev.value === 'number' && prev.unit === unit ? prev.value : value;
-  cur.figure = { value, unit };
-  if (typeof value !== 'number') { el.innerHTML = `${esc(value)}${u}`; return; }
+  const from = roll && prev && typeof prev.value === 'number' && prev.unit === unit && prev.prefix === prefix ? prev.value : value;
+  cur.figure = { value, unit, prefix };
+  if (typeof value !== 'number') { el.innerHTML = `${esc(prefix)}${esc(value)}${u}`; return; }
   if (from === value || reduced()) { show(value); return; }
   const t0 = performance.now(), dur = 700;
   (function tick(now) {
@@ -227,7 +230,7 @@ addEventListener('hashchange', () => go(fromHash()));
 $('.handout').innerHTML = slides.map(({ slide }) => `
   <li><h3>${esc(slide.title)}</h3>
     ${slide.text ? `<p>${slide.text}</p>` : ''}
-    ${slide.figure ? `<p><b>${esc(typeof slide.figure.value === 'number' ? slide.figure.value.toLocaleString('en-US') : slide.figure.value)} ${esc(slide.figure.unit || '')}</b> ${esc(slide.figure.label)}</p>` : ''}
+    ${slide.figure ? `<p><b>${esc(slide.figure.prefix || '')}${esc(typeof slide.figure.value === 'number' ? number(slide.figure.value, slide.figure.decimals || 0) : slide.figure.value)} ${esc(slide.figure.unit || '')}</b> ${esc(slide.figure.label)}</p>` : ''}
     ${slide.points ? `<ul>${slide.points.map((p) => `<li>${p}</li>`).join('')}</ul>` : ''}
     ${slide.notes ? `<p class="handout__notes">${esc(slide.notes)}</p>` : ''}</li>`).join('');
 

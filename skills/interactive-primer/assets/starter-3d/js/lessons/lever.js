@@ -51,9 +51,11 @@ function lever() {
   return group(pivot);
 }
 
+// The ruler is painted on the floor, so its colour comes from the page's
+// tokens and it is repainted when the theme changes (the `theme` hook below).
 function ruler() {
   return decal(124, 9, (ctx, w, h) => {
-    ctx.strokeStyle = ctx.fillStyle = '#8d7a5f';
+    ctx.strokeStyle = ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#7a7469';
     ctx.lineWidth = 0.25;
     ctx.font = '600 3px sans-serif';
     ctx.textAlign = 'center';
@@ -104,6 +106,8 @@ export default {
     for (let i = 0; i < 4; i++) effort.getObjectByName(`disc${i}`).visible = i < v.weights;
     effort.getObjectByName('top').position.y = BEAM_H + v.weights * DISC_H + 1.5;
   },
+
+  theme(stage) { stage.part('ruler')?.userData.redraw(); },
 
   callouts: (v, s) => [
     { anchor: 'fulcrum.tip', title: 'Pivot', body: 'Everything turns about this edge.', dx: -150, dy: 120 },

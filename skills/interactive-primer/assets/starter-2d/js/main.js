@@ -78,6 +78,9 @@ async function open(id, step = 0) {
   state.scene = lesson.createScene($('.stage__host'));
   state.index = -1;
   go(Math.min(Math.max(step, 0), lesson.steps.length - 1), { intro: true });
+  // Web fonts can arrive after this first layout and widen the step labels,
+  // which leaves a deep-linked late step off the end of the rail. Centre again.
+  document.fonts?.ready.then(() => { const el = $('.steps__item.is-active'); if (el && token === state.token) centreInRail(el); });
   renderTree();
   $('.side').classList.remove('is-open');
 }

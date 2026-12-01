@@ -154,16 +154,20 @@
   --shadow-pop: 0 0 0 1px #00000080, 0 30px 70px -20px #000000d9;
 }
 
-/* Skins: set data-skin on <html>. Add your own by overriding a few tokens. */
+/* Skins: set data-skin on <html>. Add your own by overriding a few tokens.
+   A skin's accent and fonts go in the plain block. Its page, paper, line and
+   ink colours go in a :not([data-theme="dark"]) block: a plain skin block has
+   the same weight as the dark theme and comes later, so it would keep a light
+   page (and dark ink) in dark mode. A skin that wants its own dark page adds a
+   [data-skin="…"][data-theme="dark"] block. */
 :root[data-skin="ember"] { --accent: #d2562f; }
-:root[data-skin="blueprint"] {
-  --accent: #2f5fd0;
+:root[data-skin="blueprint"] { --accent: #2f5fd0; --font-sans: var(--font-mono); }
+:root[data-skin="blueprint"]:not([data-theme="dark"]) {
   --page: #f2f4f9; --paper: #f6f8fc; --paper-raised: #fbfcfe; --paper-sunk: #e3e8f2;
   --line: #d5dbe8; --line-strong: #bcc5d8; --grid-line: #d3daea;
-  --font-sans: var(--font-mono);
 }
-:root[data-skin="field"] {
-  --accent: #c8661d;
+:root[data-skin="field"] { --accent: #c8661d; }
+:root[data-skin="field"]:not([data-theme="dark"]) {
   --page: #f1e9d8; --paper: #f5eedf; --paper-raised: #f9f3e6; --paper-sunk: #e4d9c3;
   --line: #d6c9b0; --line-strong: #bfb094; --grid-line: #d9ccb3;
   --ink: #1f3327; --ink-2: #33473a;
@@ -310,7 +314,7 @@ kbd { font: 560 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(-
 .f-left { fill: var(--obj-left); }
 .f-right { fill: var(--obj-right); }
 .p-accent { fill: var(--accent); }
-.shadow { fill: var(--cast); opacity: var(--cast-strength); stroke: none; }
+.shadow { fill: var(--cast); fill-opacity: var(--cast-strength); stroke: none; } /* fill-opacity, not opacity: the stage writes opacity inline to fade the shadow as its object lifts */
 .actor path, .actor rect, .actor circle { transition: fill 0.4s, stroke 0.4s; }
 .hatch { transition: opacity 0.4s; pointer-events: none; }
 .t-face { font-size: 22px; font-weight: 750; text-anchor: middle; dominant-baseline: central; fill: var(--obj-ink); }
@@ -890,7 +894,8 @@ function createStage(host, { label = '', pad = { x: 70, top: 110, bottom: 60 }, 
     a.g.style.opacity = a.p.o;
     const shadow = a.g.querySelector('.shadow');
     if (shadow) {
-      // The shadow stays on the ground while the object rises.
+      // The shadow stays on the ground while the object rises, and fades with
+      // height. Its base strength is the stylesheet's fill-opacity (--cast-strength).
       shadow.setAttribute('transform', `translate(0 ${a.p.z})`);
       shadow.style.opacity = 1 - Math.min(1, a.p.z / 170) * 0.7;
     }
@@ -1014,8 +1019,10 @@ function block({ w = 56, d = 56, h = 44, r = 7, text = '' } = {}) {
   };
 }
 
-/** A low platform that groups blocks: array, tray, queue, shelf. */
-function slab({ w = 400, d = 90, h = 16, r = 12, caption = '' } = {}) {
+/** A low platform that groups blocks: array, tray, queue, shelf.
+ *  `hatch: false` leaves the accent stripes off the end face: use it when a
+ *  picture has several slabs, so the accent still means "look here". */
+function slab({ w = 400, d = 90, h = 16, r = 12, caption = '', hatch = true } = {}) {
   const p = prism({ w, d, h, r });
   const [cx, cy] = p.centers.left;
   return {
@@ -1026,7 +1033,7 @@ function slab({ w = 400, d = 90, h = 16, r = 12, caption = '' } = {}) {
       <path class="shadow" d="${p.foot}" filter="url(#st-soft)"/>
       <path class="f-ink s-ink" d="${p.left}"/>
       <path class="f-right s-ink" d="${p.right}"/>
-      <path class="hatch" d="${p.right}" fill="url(#st-hatch)"/>
+      ${hatch ? `<path class="hatch" d="${p.right}" fill="url(#st-hatch)"/>` : ''}
       <path class="f-top s-ink" d="${p.top}"/>
       <text class="t-caption" data-text transform="${faceMatrix.left([cx, cy])}">${esc(caption)}</text>`,
   };
@@ -1262,7 +1269,8 @@ __m["js/deck/slides.js"] = (() => {
 //   title    the headline (required). Keep it under about 40 characters.
 //   text     one sentence. May contain <b>.
 //   points   up to three short lines, instead of or after `text`
-//   figure   { value, label, unit? }  the one number this slide is about
+//   figure   { value, label, unit?, prefix?, decimals? }  the one number this
+//            slide is about (money: prefix '$', decimals 2)
 //   state    the picture (only in a section with a scene)
 //   kind     'title' | 'statement' | 'list' for word-only slides
 //   eyebrow  small label above the headline (defaults to the section title)
@@ -1590,13 +1598,16 @@ function renderText({ slide, section }, dir) {
 // way ("1,200%"). The unit is set smaller than the number.
 // `roll: false` stops the roll when two numbers share a unit but count
 // different things (0 turned away, then 2,000 served).
-function countTo(el, { value, unit = '', roll = true }) {
+// `prefix` is set before the number at full size ("$"); `decimals` keeps that
+// many places, also while it rolls ($1.50, not $2).
+const number = (n, decimals = 0) => n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+function countTo(el, { value, unit = '', prefix = '', decimals = 0, roll = true }) {
   const u = unit ? `<small>${esc(unit)}</small>` : '';
-  const show = (n) => { el.innerHTML = `${Math.round(n).toLocaleString('en-US')}${u}`; };
+  const show = (n) => { el.innerHTML = `${esc(prefix)}${number(n, decimals)}${u}`; };
   const prev = cur.figure;
-  const from = roll && prev && typeof prev.value === 'number' && prev.unit === unit ? prev.value : value;
-  cur.figure = { value, unit };
-  if (typeof value !== 'number') { el.innerHTML = `${esc(value)}${u}`; return; }
+  const from = roll && prev && typeof prev.value === 'number' && prev.unit === unit && prev.prefix === prefix ? prev.value : value;
+  cur.figure = { value, unit, prefix };
+  if (typeof value !== 'number') { el.innerHTML = `${esc(prefix)}${esc(value)}${u}`; return; }
   if (from === value || reduced()) { show(value); return; }
   const t0 = performance.now(), dur = 700;
   (function tick(now) {
@@ -1718,7 +1729,7 @@ addEventListener('hashchange', () => go(fromHash()));
 $('.handout').innerHTML = slides.map(({ slide }) => `
   <li><h3>${esc(slide.title)}</h3>
     ${slide.text ? `<p>${slide.text}</p>` : ''}
-    ${slide.figure ? `<p><b>${esc(typeof slide.figure.value === 'number' ? slide.figure.value.toLocaleString('en-US') : slide.figure.value)} ${esc(slide.figure.unit || '')}</b> ${esc(slide.figure.label)}</p>` : ''}
+    ${slide.figure ? `<p><b>${esc(slide.figure.prefix || '')}${esc(typeof slide.figure.value === 'number' ? number(slide.figure.value, slide.figure.decimals || 0) : slide.figure.value)} ${esc(slide.figure.unit || '')}</b> ${esc(slide.figure.label)}</p>` : ''}
     ${slide.points ? `<ul>${slide.points.map((p) => `<li>${p}</li>`).join('')}</ul>` : ''}
     ${slide.notes ? `<p class="handout__notes">${esc(slide.notes)}</p>` : ''}</li>`).join('');
 

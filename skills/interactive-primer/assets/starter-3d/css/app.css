@@ -98,6 +98,8 @@ h2, h3, .brand b, .tabs button, .strip a, .control label, .callout h3 { font-fam
 .callout, .readout { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.45s, scale 0.55s var(--ease); scale: 0.97; }
 .callout.is-in, .readout.is-in { opacity: 1; scale: 1; }
 .leaders { transition: opacity 0.3s; }
+.leaders path, .leaders circle { opacity: 0; transition: opacity 0.45s; } /* a leader line arrives with its card, never before it */
+.leaders .is-in { opacity: 1; }
 .is-away .callout { opacity: 0; transition-delay: 0s !important; }
 .is-away .leaders { opacity: 0; }
 .callout { width: 200px; padding: 10px 12px; background: var(--glass); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 10px 22px -16px #3c2d1499; }
@@ -162,6 +164,12 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .stage { position: sticky; top: 8px; z-index: 3; box-shadow: 0 10px 24px -18px #0006; }
   .callout, .leaders { display: none; } /* cards do not fit; keep only the readout pill (and drop the cards' leader lines with them) */
   .hint { display: none; }
+}
+/* Phone: keep the header on one line (the tagline and the lesson count used to wrap). */
+@media (max-width: 479px) {
+  .head .brand { min-width: 0; }
+  .brand span { display: block; font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status { flex: none; padding: 7px 10px; font-size: 13px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
